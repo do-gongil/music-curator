@@ -1,8 +1,14 @@
 # spotify-curator
 
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
+![Spotify](https://img.shields.io/badge/Spotify%20Web%20API-1DB954?style=flat-square&logo=spotify&logoColor=white)
+![Claude Code](https://img.shields.io/badge/Claude%20Code-Plugin-D97757?style=flat-square&logo=claude&logoColor=white)
+![Last.fm](https://img.shields.io/badge/Last.fm-tags-D51007?style=flat-square)
+
 [English](README.en.md) · 한국어 · **[튜토리얼](TUTORIAL.md)**
 
 나에게 맞는 플레이리스트를 만들어주는 Plugin.
+Claude Code 스킬이 의존성 없는 Python CLI(`scripts/spotify.py`)로 Spotify Web API(PKCE 로그인)를 호출하고, 장르 태그는 Last.fm에서 가져와 곡을 묶거나 추천 곡을 검증한 뒤 플레이리스트를 만듭니다.
 
 | 스킬 | 하는 일 | 예시 프롬프트 |
 |---|---|---|
@@ -12,6 +18,51 @@
 | `playlist-report` | 장르 분포, 아티스트 편중, 중복곡 요약 (읽기 전용) | "내 좋아요 곡 분석해줘" |
 | `setup` | 키 저장, 로그인, 권한 점검(`doctor`)을 단계별 안내 | "spotify-curator 설정해줘" |
 | `playlist-extend` | 플레이리스트 분위기에 맞는 곡 N개 추천·검증 후 추가 | "이 플레이리스트에 비슷한 곡 10개 더 넣어줘" |
+
+## How it works
+
+스킬 요청이 `scripts/` 의 서브커맨드를 거쳐 Spotify 플레이리스트가 되기까지의 흐름입니다. 중간 산출물은 `~/.spotify-curator/work/` 에 JSON 으로 남습니다.
+
+```mermaid
+flowchart LR
+    U["사용자 요청"] --> SK["Claude Code 스킬<br/>skills/*/SKILL.md"]
+    SK --> CLI["scripts/spotify.py<br/>playlists · items · search"]
+    CLI <-->|"PKCE 토큰<br/>token.json"| API["Spotify Web API"]
+    CLI -->|"work/*_tracks.json"| TAGS["scripts/tags.py"]
+    TAGS <-->|"아티스트 태그"| LFM["Last.fm API"]
+    TAGS <--> CACHE[("tags_cache.json")]
+    TAGS -->|"work/*_tags.json"| GRP["scripts/group.py<br/>장르 매핑 · 그룹 · 유사도 정렬"]
+    GRP -->|"work/*_groups.json"| SK
+    SK -->|"추천 곡 검색어"| CLI
+    SK --> OUT["spotify.py create / add / replace"]
+    OUT -->|"replace 전 자동 백업<br/>backups/"| API
+```
+
+## Folder structure
+
+```
+spotify-curator/
+├── .claude-plugin/
+│   ├── plugin.json                플러그인 매니페스트
+│   └── marketplace.json           마켓플레이스 등록 정보
+├── skills/
+│   ├── genre-curate/SKILL.md      지정 플레이리스트에서 비슷한 장르만 모아 새 플레이리스트
+│   ├── playlist-from-prompt/SKILL.md   설명 → 후보 선정 → 검색 검증 → 생성
+│   ├── playlist-mix/SKILL.md      장르별 분할 + 재정렬 (자동 백업)
+│   ├── playlist-report/SKILL.md   장르·아티스트·중복곡 요약 (읽기 전용)
+│   ├── playlist-extend/SKILL.md   분위기에 맞는 곡 추천·검증 후 추가
+│   └── setup/SKILL.md             키 저장 · 로그인 · doctor 점검
+├── scripts/
+│   ├── spotify.py                 의존성 없는 Web API CLI (PKCE 로그인, items/search/create/add/replace/backup/doctor)
+│   ├── tags.py                    아티스트 → 장르 태그 (Last.fm, 없으면 Spotify genres), tags_cache.json 캐시
+│   └── group.py                   태그 → 메인 장르 매핑, 그룹핑, 유사도 순 정렬 (EXACT/SUBSTR 표 수정 가능)
+├── tests/
+│   ├── test_group.py              group.py 단위 테스트
+│   └── test_spotify_offline.py    spotify.py 오프라인 테스트
+├── README.en.md, TUTORIAL.md, TUTORIAL.en.md   영문 README · 튜토리얼
+├── LICENSE
+└── .gitignore
+```
 
 ## 요구사항
 - Python 3.7+ (`python` or `python3`)
@@ -59,11 +110,6 @@ Claude Code에서:
 - `config.json`(키)과 `token.json`은 **평문**으로 저장된다 (POSIX에선 0600). 공유 폴더에 두지 말 것
 - 로그아웃: `token.json` 삭제 후 Spotify 계정 설정 → Apps에서 앱 접근 해제
 - 새로 만드는 플레이리스트는 비공개. 삭제 기능은 없음. 재정렬 전에는 자동 백업
-
-## 구조
-- `scripts/spotify.py` — 의존성 없는 Web API CLI (`python scripts/spotify.py -h`)
-- `scripts/tags.py` — 아티스트 → 장르 태그 (Last.fm, 없으면 Spotify genres), `~/.spotify-curator/tags_cache.json` 캐시
-- `scripts/group.py` — 태그 → 메인 장르 매핑, 그룹핑, 유사도 순 정렬. 매핑이 틀리면 `EXACT`/`SUBSTR` 표를 수정
 
 ## 제약 (Spotify Web API, 신규 Dev Mode 앱)
 - 플레이리스트 이름으로 지정
