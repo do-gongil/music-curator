@@ -12,6 +12,7 @@ A plugin that builds playlists that fit you.
 | `playlist-report` | Genre distribution, artist concentration, duplicates (read-only) | "Analyze my Liked Songs" |
 | `setup` | Step-by-step key setup, login and checks (`doctor`) | "set up spotify-curator" |
 | `playlist-extend` | Recommend, verify and add N tracks matching a playlist's vibe | "Add 10 similar songs to this playlist" |
+| `track-keybpm` | Look up per-track BPM, key and Camelot on [Which Key & BPM](https://whichkeybpm.com/) through a browser (Aside or Claude in Chrome), cached | "Show BPM and Camelot keys for this playlist" |
 
 Skill instructions and outputs are primarily Korean, but English requests work too.
 
@@ -57,7 +58,7 @@ If login is needed while a skill runs, Claude prints the exact command to run.
 For development: clone the repo and run `claude --plugin-dir <clone path>`.
 
 ## Data & security
-- Data lives in `~/.spotify-curator/` (`config.json`, `token.json`, `tags_cache.json`, `work/`, `backups/`); override with `SPOTIFY_CURATOR_HOME`
+- Data lives in `~/.spotify-curator/` (`config.json`, `token.json`, `tags_cache.json`, `keybpm_cache.json`, `work/`, `backups/`); override with `SPOTIFY_CURATOR_HOME`
 - `config.json` (keys) and `token.json` are stored in **plain text** (0600 on POSIX). Keep it out of shared folders
 - Log out: delete `token.json` and revoke the app under Spotify account settings → Apps
 - New playlists are private. No delete command. Reorders are backed up first
@@ -65,12 +66,13 @@ For development: clone the repo and run `claude --plugin-dir <clone path>`.
 ## Layout
 - `scripts/spotify.py` — dependency-free Web API CLI (`python scripts/spotify.py -h`)
 - `scripts/tags.py` — artist → genre tags (Last.fm, falling back to Spotify genres), cached in `~/.spotify-curator/tags_cache.json`
+- `scripts/keybpm.py` — BPM/key/Camelot cache (`keybpm_cache.json`), pending lookup list, Camelot conversion. It never fetches the site; it validates and stores browser lookups
 - `scripts/group.py` — tag → main genre mapping, grouping, similarity ordering. Fix wrong mappings in the `EXACT`/`SUBSTR` tables
 
 ## Limitations (Spotify Web API, new Dev Mode apps)
 - Refer to playlists by name
 - Only playlists you **own or collaborate on** can be read (not followed or Spotify-generated ones)
-- audio-features / recommendations / related-artists are unavailable → similarity is genre-tag based; recommendations come from Claude + search verification
+- audio-features / recommendations / related-artists are unavailable → similarity is genre-tag based; recommendations come from Claude + search verification. BPM/key come from `track-keybpm` via the public Which Key & BPM (Songstats) search page (60 lookups/hour per IP)
 - Spotify Dev Mode does not return artist genres → relies on Last.fm tags. Different artists can share a name (e.g. Dori, used by both a male and a female singer-songwriter).
 - Dev Mode: personal, non-commercial use, max 5 users per app
 - Playlist deletion isn't supported (endpoint changed 2026-02) → delete in the Spotify app

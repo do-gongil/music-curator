@@ -13,7 +13,7 @@ description: Spotify 플레이리스트(하나 또는 여러 개, 좋아요 곡 
 4. 출력 요약으로 리포트를 쓴다:
    - 총 곡 수, 장르 분포 표(곡 수, 비율), 상위 아티스트 10, 중복곡 수
    - 해석 2–3줄: 취향의 중심, 편중(한 아티스트가 10% 이상 등), 미분류 비율
-   - 다음 행동 제안: 중복 정리, playlist-mix로 분할, playlist-extend로 약한 장르 보강
+   - 다음 행동 제안: 중복 정리, playlist-mix로 분할, playlist-extend로 약한 장르 보강, track-keybpm으로 BPM·Key·Camelot 확인
 5. 중복곡 상세가 필요하면 `~/.spotify-curator/work/report_groups.json`의 `duplicates`만 읽어서 보여준다.
    중복 제거를 원하면: 기존 `items` 결과에서 중복을 뺀 uri 배열을 만들어 `replace --allow-change`로 반영(자동 백업, 사용자 확인 필수).
 

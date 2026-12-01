@@ -18,6 +18,7 @@ Claude Code 스킬이 의존성 없는 Python CLI(`scripts/spotify.py`)로 Spoti
 | `playlist-report` | 장르 분포, 아티스트 편중, 중복곡 요약 (읽기 전용) | "내 좋아요 곡 분석해줘" |
 | `setup` | 키 저장, 로그인, 권한 점검(`doctor`)을 단계별 안내 | "spotify-curator 설정해줘" |
 | `playlist-extend` | 플레이리스트 분위기에 맞는 곡 N개 추천·검증 후 추가 | "이 플레이리스트에 비슷한 곡 10개 더 넣어줘" |
+| `track-keybpm` | 곡별 BPM·Key·Camelot을 [Which Key & BPM](https://whichkeybpm.com/)에서 브라우저(Aside 또는 Claude in Chrome)로 조회해 캐시 | "이 플레이리스트 BPM이랑 카멜롯 알려줘" |
 
 ## How it works
 
@@ -51,13 +52,16 @@ spotify-curator/
 │   ├── playlist-mix/SKILL.md      장르별 분할 + 재정렬 (자동 백업)
 │   ├── playlist-report/SKILL.md   장르·아티스트·중복곡 요약 (읽기 전용)
 │   ├── playlist-extend/SKILL.md   분위기에 맞는 곡 추천·검증 후 추가
+│   ├── track-keybpm/SKILL.md      곡별 BPM·Key·Camelot 브라우저 조회 (Aside → Claude in Chrome)
 │   └── setup/SKILL.md             키 저장 · 로그인 · doctor 점검
 ├── scripts/
 │   ├── spotify.py                 의존성 없는 Web API CLI (PKCE 로그인, items/search/create/add/replace/backup/doctor)
 │   ├── tags.py                    아티스트 → 장르 태그 (Last.fm, 없으면 Spotify genres), tags_cache.json 캐시
+│   ├── keybpm.py                  BPM·Key·Camelot 조회 결과 검증 + keybpm_cache.json 캐시, Camelot 변환
 │   └── group.py                   태그 → 메인 장르 매핑, 그룹핑, 유사도 순 정렬 (EXACT/SUBSTR 표 수정 가능)
 ├── tests/
 │   ├── test_group.py              group.py 단위 테스트
+│   ├── test_keybpm.py             keybpm.py 단위 테스트
 │   └── test_spotify_offline.py    spotify.py 오프라인 테스트
 ├── README.en.md, TUTORIAL.md, TUTORIAL.en.md   영문 README · 튜토리얼
 ├── LICENSE
@@ -106,7 +110,7 @@ Claude Code에서:
 개발 중에는 저장소를 클론해서 `claude --plugin-dir <클론 경로>`.
 
 ## 데이터와 보안
-- 데이터 위치: `~/.spotify-curator/` (`config.json`, `token.json`, `tags_cache.json`, `work/`, `backups/`). `SPOTIFY_CURATOR_HOME`으로 변경 가능
+- 데이터 위치: `~/.spotify-curator/` (`config.json`, `token.json`, `tags_cache.json`, `keybpm_cache.json`, `work/`, `backups/`). `SPOTIFY_CURATOR_HOME`으로 변경 가능
 - `config.json`(키)과 `token.json`은 **평문**으로 저장된다 (POSIX에선 0600). 공유 폴더에 두지 말 것
 - 로그아웃: `token.json` 삭제 후 Spotify 계정 설정 → Apps에서 앱 접근 해제
 - 새로 만드는 플레이리스트는 비공개. 삭제 기능은 없음. 재정렬 전에는 자동 백업
@@ -114,7 +118,7 @@ Claude Code에서:
 ## 제약 (Spotify Web API, 신규 Dev Mode 앱)
 - 플레이리스트 이름으로 지정
 - 곡 목록은 **본인 소유/공동** 플레이리스트만 읽힘 (팔로우만 한 플레이리스트, Spotify 알고리즘 플레이리스트 불가)
-- audio-features / recommendations / related-artists 사용 불가 → 유사도는 장르 태그 기반, 추천은 Claude + 검색 검증
+- audio-features / recommendations / related-artists 사용 불가 → 유사도는 장르 태그 기반, 추천은 Claude + 검색 검증. BPM·Key는 `track-keybpm`이 Which Key & BPM(Songstats) 공개 검색 페이지에서 조회 (IP당 시간당 60회)
 - artist genres는 Spotify Dev Mode에서 응답하지 않음 → Last.fm 태그에 의존. 동명 아티스트가 있을 수 있음. (예: Dori | 남성 or 여성 싱어송라이터). 
 - Dev Mode는 개인·비상업 용도, 앱당 사용자 5명
 - 플레이리스트 삭제(언팔로우) 엔드포인트가 2026-02에 바뀌어 이 도구는 삭제를 지원하지 않음 → Spotify 앱에서 삭제
