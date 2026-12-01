@@ -58,7 +58,7 @@ spotify-curator/
 │   ├── spotify.py                 의존성 없는 Web API CLI (PKCE 로그인, items/search/create/add/replace/backup/doctor)
 │   ├── tags.py                    아티스트 → 장르 태그 (Last.fm, 없으면 Spotify genres), tags_cache.json 캐시
 │   ├── keybpm.py                  BPM·Key·Camelot 조회 결과 검증 + keybpm_cache.json 캐시, Camelot 변환
-│   └── group.py                   태그 → 메인 장르 매핑, 그룹핑, 유사도 순 정렬 (EXACT/SUBSTR 표 수정 가능)
+│   └── group.py                   태그 → 메인 장르 매핑, 그룹핑, 유사도 순 정렬 (--keybpm 시 Camelot·BPM 반영, EXACT/SUBSTR 표 수정 가능)
 ├── tests/
 │   ├── test_group.py              group.py 단위 테스트
 │   ├── test_keybpm.py             keybpm.py 단위 테스트

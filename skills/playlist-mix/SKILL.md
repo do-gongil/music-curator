@@ -11,6 +11,10 @@ Spotify 앱의 Mix(전환 효과) 기능은 API로 제어할 수 없다. 여기�
 1. `python "<S>/spotify.py" items "<플레이리스트>" --out ~/.spotify-curator/work/mix_tracks.json`
 2. `python "<S>/tags.py" ~/.spotify-curator/work/mix_tracks.json --out ~/.spotify-curator/work/mix_tags.json`
 3. `python "<S>/group.py" ~/.spotify-curator/work/mix_tracks.json ~/.spotify-curator/work/mix_tags.json --out ~/.spotify-curator/work/mix_groups.json`
+   **Camelot/BPM 반영**: 먼저 `python "<S>/keybpm.py" ~/.spotify-curator/work/mix_tracks.json --out ~/.spotify-curator/work/mix_keybpm.json`
+   (캐시만 읽고 조회는 하지 않는다). 출력에서 key/BPM 있는 곡이 하나라도 있으면 3단계에 `--keybpm ~/.spotify-curator/work/mix_keybpm.json`을 붙인다.
+   그러면 장르 묶음 안에서 Camelot이 같거나 이웃(같은 번호 A/B, ±1)이고 BPM이 가까운(두 배/절반 박자 포함) 곡이 이어지게 정렬된다.
+   값 없는 곡이 절반 이상이면 재정렬 확인 때 "track-keybpm으로 먼저 조회하면 화성·템포까지 맞춰 정렬된다"고 한 줄 제안한다(조회를 자동으로 하지는 않는다).
 4. `unclassified_artists`는 아는 범위에서 `tags.py --set`으로 보강 후 2–3단계 재실행(모르면 그대로 둠).
 5. 장르별 곡 수를 보여주고 무엇을 할지 확인한다 (기본: 둘 다):
    - **분할**: 곡이 5곡 미만인 그룹은 가장 가까운 그룹에 합치거나 "기타"로 묶자고 제안.

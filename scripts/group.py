@@ -1,10 +1,12 @@
 """Group tracks into macro genres and order them so similar tracks sit together.
 
 Usage:
-    python group.py <tracks.json> <tags.json> [--out result.json]
+    python group.py <tracks.json> <tags.json> [--keybpm keybpm.json] [--out result.json]
 
 tracks.json: [{"uri", "name", "artists": [..]}, ...]  (from spotify.py items)
 tags.json:   {"artist name lowercase": ["tag", ...]}    (from tags.py)
+keybpm.json: [{"uri", "camelot", "bpm"}, ...]           (optional, from keybpm.py) — within each genre,
+             harmonically compatible (Camelot) and close-tempo tracks are placed next to each other.
 Prints a compact summary; full result (groups with uris, mix order) goes to --out.
 """
 import argparse
@@ -132,24 +134,52 @@ def _jaccard(a, b):
     return len(a & b) / len(a | b) if a | b else 0.0
 
 
-def order_by_similarity(tracks, tags):
+def harmonic(a, b):
+    """Camelot compatibility: same code 1.0; relative major/minor or +-1 on the wheel 0.8; else / unknown 0."""
+    if not a or not b:
+        return 0.0
+    na, la, nb, lb = int(a[:-1]), a[-1], int(b[:-1]), b[-1]
+    if (na, la) == (nb, lb):
+        return 1.0
+    if na == nb or (la == lb and (na - nb) % 12 in (1, 11)):
+        return 0.8
+    return 0.0
+
+
+def tempo(a, b, tolerance=0.1):
+    """1.0 at equal BPM, falling to 0 at `tolerance` relative gap; half/double time counts as equal."""
+    if not a or not b:
+        return 0.0
+    gap = min(abs(a - b), abs(a - 2 * b), abs(2 * a - b)) / max(a, b)
+    return max(0.0, 1 - gap / tolerance)
+
+
+def _similarity(i, j, feats, kb_rows):
+    ki, kj = kb_rows[i], kb_rows[j]
+    return (_jaccard(feats[i], feats[j])
+            + 0.5 * harmonic(ki.get("camelot"), kj.get("camelot"))
+            + 0.3 * tempo(ki.get("bpm"), kj.get("bpm")))
+
+
+def order_by_similarity(tracks, tags, kb=None):
     # ponytail: greedy nearest neighbour, O(n^2); fine up to a few thousand tracks.
     if not tracks:
         return []
     feats = [_features(t, tags) for t in tracks]
+    kb_rows = [(kb or {}).get(t.get("uri"), {}) for t in tracks]
     remaining = list(range(1, len(tracks)))
     order = [0]
     while remaining:
-        last = feats[order[-1]]
-        best = max(remaining, key=lambda i: (_jaccard(last, feats[i]), -i))
+        last = order[-1]
+        best = max(remaining, key=lambda i: (_similarity(last, i, feats, kb_rows), -i))
         order.append(best)
         remaining.remove(best)
     return [tracks[i] for i in order]
 
 
-def mix_order(groups, tags):
+def mix_order(groups, tags, kb=None):
     names = sorted(groups, key=lambda g: (g == UNCLASSIFIED, -len(groups[g]), g))
-    return [t for g in names for t in order_by_similarity(groups[g], tags)]
+    return [t for g in names for t in order_by_similarity(groups[g], tags, kb)]
 
 
 def find_duplicates(tracks):
@@ -165,7 +195,7 @@ def find_duplicates(tracks):
     ]
 
 
-def summarize(tracks, tags):
+def summarize(tracks, tags, kb=None):
     groups = group_tracks(tracks, tags)
     genre_counts = sorted(((g, len(v)) for g, v in groups.items()), key=lambda x: (-x[1], x[0]))
     artists = Counter((t.get("artists") or ["?"])[0] for t in tracks)
@@ -181,8 +211,8 @@ def summarize(tracks, tags):
             for a in sorted({(t.get("artists") or ["?"])[0] for t in tracks})
             if (amb := ambiguity([x.lower() for x in tags.get(artist_key(a), [])]))
         ],
-        "groups": {g: [t["uri"] for t in order_by_similarity(v, tags)] for g, v in groups.items()},
-        "mix_order": [t["uri"] for t in mix_order(groups, tags)],
+        "groups": {g: [t["uri"] for t in order_by_similarity(v, tags, kb)] for g, v in groups.items()},
+        "mix_order": [t["uri"] for t in mix_order(groups, tags, kb)],
     }
 
 
@@ -190,11 +220,16 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("tracks")
     p.add_argument("tags")
+    p.add_argument("--keybpm", help="keybpm.py table: order by Camelot/BPM within each genre")
     p.add_argument("--out", default="group_result.json")
     a = p.parse_args(argv)
     tracks = json.loads(Path(a.tracks).expanduser().read_text(encoding="utf-8-sig"))
     tags = json.loads(Path(a.tags).expanduser().read_text(encoding="utf-8-sig"))
-    result = summarize(tracks, tags)
+    kb = None
+    if a.keybpm:
+        rows = json.loads(Path(a.keybpm).expanduser().read_text(encoding="utf-8-sig"))
+        kb = {r["uri"]: r for r in rows if r.get("camelot") or r.get("bpm")}
+    result = summarize(tracks, tags, kb)
     a.out = Path(a.out).expanduser()
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")

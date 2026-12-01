@@ -126,3 +126,41 @@ def test_summarize_reports_ambiguous_artists():
     tracks = [{"uri": "u1", "name": "Beautiful", "artists": ["Crush"]}]
     res = group.summarize(tracks, {"crush": ["heavy metal", "k-rnb"]})
     assert [a["artist"] for a in res["ambiguous_artists"]] == ["Crush"]
+
+
+# ---------- Camelot / BPM aware ordering ----------
+
+def test_harmonic_score_neighbours_on_camelot_wheel():
+    assert group.harmonic("8A", "8A") == 1.0
+    assert group.harmonic("8A", "8B") == 0.8   # relative major/minor
+    assert group.harmonic("12A", "1A") == 0.8  # wheel wraps around
+    assert group.harmonic("8A", "10A") == 0.0
+    assert group.harmonic(None, "8A") == 0.0
+
+
+def test_tempo_score_treats_half_and_double_time_as_close():
+    assert group.tempo(120, 120) == 1.0
+    assert group.tempo(83, 166) == 1.0
+    assert group.tempo(120, 150) == 0.0
+    assert group.tempo(None, 120) == 0.0
+
+
+def test_order_uses_keybpm_within_same_genre():
+    tracks = [t("u1", "a", "Drake"), t("u2", "b", "Drake"), t("u3", "c", "Drake")]
+    kb = {"u1": {"camelot": "8A", "bpm": 120}, "u2": {"camelot": "3B", "bpm": 90},
+          "u3": {"camelot": "9A", "bpm": 122}}
+    assert [x["uri"] for x in order_by_similarity(tracks, TAGS)] == ["u1", "u2", "u3"]
+    assert [x["uri"] for x in order_by_similarity(tracks, TAGS, kb)] == ["u1", "u3", "u2"]
+
+
+def test_main_accepts_keybpm_table(tmp_path):
+    import json
+    tracks = [t("u1", "a", "Drake"), t("u2", "b", "Drake"), t("u3", "c", "Drake")]
+    (tmp_path / "t.json").write_text(json.dumps(tracks), encoding="utf-8")
+    (tmp_path / "g.json").write_text(json.dumps(TAGS), encoding="utf-8")
+    (tmp_path / "k.json").write_text(json.dumps([
+        {"uri": "u1", "camelot": "8A", "bpm": 120}, {"uri": "u2", "camelot": "3B", "bpm": 90},
+        {"uri": "u3", "camelot": "9A", "bpm": 122}]), encoding="utf-8")
+    out = tmp_path / "o.json"
+    group.main([str(tmp_path / "t.json"), str(tmp_path / "g.json"), "--keybpm", str(tmp_path / "k.json"), "--out", str(out)])
+    assert json.loads(out.read_text(encoding="utf-8"))["mix_order"] == ["u1", "u3", "u2"]
