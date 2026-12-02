@@ -236,8 +236,9 @@ def main(argv=None):
     compact = {k: result[k] for k in ("total", "genres", "top_artists", "unclassified_artists", "ambiguous_artists")}
     compact["duplicate_count"] = len(result["duplicates"])
     compact["out"] = str(Path(a.out).resolve())
-    sys.stdout.reconfigure(encoding="utf-8")
-    sys.stderr.reconfigure(encoding="utf-8")
+    for s in (sys.stdout, sys.stderr):
+        if hasattr(s, "reconfigure"):  # absent when output is captured (MCP server)
+            s.reconfigure(encoding="utf-8")
     print(json.dumps(compact, ensure_ascii=False, indent=1))
 
 

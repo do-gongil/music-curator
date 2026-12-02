@@ -3,7 +3,7 @@
 Usage:
     python tags.py <tracks.json> [--out tags.json]
     python tags.py --set "Artist=tag1,tag2" [--set ...]   # manual override (e.g. for unclassified)
-Cache: ~/.spotify-curator/tags_cache.json (manual overrides win and are never refetched).
+Cache: ~/.music-curator/tags_cache.json (manual overrides win and are never refetched).
 """
 import argparse
 import json
@@ -65,8 +65,9 @@ def save_cache(cache):
 
 
 def main(argv=None):
-    sys.stdout.reconfigure(encoding="utf-8")
-    sys.stderr.reconfigure(encoding="utf-8")
+    for s in (sys.stdout, sys.stderr):
+        if hasattr(s, "reconfigure"):  # absent when output is captured (MCP server)
+            s.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("tracks", nargs="?")
     p.add_argument("--out")

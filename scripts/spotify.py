@@ -1,7 +1,7 @@
-"""Minimal Spotify Web API CLI (stdlib only) for the spotify-curator plugin.
+"""Minimal Spotify Web API CLI (stdlib only) for the music-curator plugin.
 
-Commands (outputs land in ~/.spotify-curator/work unless --out is given):
-  setup [--client-id] [--lastfm-key] [--port] [--open]  save keys to ~/.spotify-curator/config.json, then doctor
+Commands (outputs land in ~/.music-curator/work unless --out is given):
+  setup [--client-id] [--lastfm-key] [--port] [--open]  save keys to ~/.music-curator/config.json, then doctor
   doctor                                  check keys, port, login and API access
   login                                   PKCE login in the browser (needs SPOTIFY_CLIENT_ID)
   playlists                               list your playlists (readable = you own / collaborate)
@@ -30,14 +30,25 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-HOME = Path(os.environ.get("SPOTIFY_CURATOR_HOME", Path.home() / ".spotify-curator"))
+def default_home(base=None):
+    """MUSIC_CURATOR_HOME env, else ~/.music-curator; keeps using ~/.spotify-curator (pre-rename data) if only that exists."""
+    env = os.environ.get("MUSIC_CURATOR_HOME") or os.environ.get("SPOTIFY_CURATOR_HOME")
+    if env:
+        return Path(env)
+    base = Path(base) if base else Path.home()
+    new, old = base / ".music-curator", base / ".spotify-curator"
+    return old if old.is_dir() and not new.exists() else new
+
+
+HOME = default_home()
+CLI = f'python "{Path(__file__).resolve()}"'  # how fix-it hints spell the command; cli.py sets "music-curator"
 WORK = HOME / "work"
 TOKEN_FILE = HOME / "token.json"
 CONFIG_FILE = HOME / "config.json"
 
 
 def setting(name, default=None):
-    """Env var wins, then ~/.spotify-curator/config.json (written by `setup`)."""
+    """Env var wins, then ~/.music-curator/config.json (written by `setup`)."""
     if os.environ.get(name):
         return os.environ[name]
     try:
@@ -67,7 +78,7 @@ def die(msg):
 def client_id():
     cid = setting("SPOTIFY_CLIENT_ID")
     if not cid:
-        die(f"SPOTIFY_CLIENT_ID가 없습니다. 설정: python \"{Path(__file__).resolve()}\" setup")
+        die(f"SPOTIFY_CLIENT_ID가 없습니다. 설정: {CLI} setup")
     return cid
 
 
@@ -168,7 +179,7 @@ def _post_token(form):
     except urllib.error.HTTPError as e:
         body = e.read().decode(errors="replace")
         if "invalid_grant" in body:
-            die(f"토큰이 만료/취소되었습니다 (refresh token은 최초 승인 후 6개월). `python \"{Path(__file__).resolve()}\" login`을 다시 실행하세요.")
+            die(f"토큰이 만료/취소되었습니다 (refresh token은 최초 승인 후 6개월). `{CLI} login`을 다시 실행하세요.")
         try:
             err = json.loads(body)
             body = f"{err.get('error')}: {err.get('error_description', '')}"
@@ -235,7 +246,7 @@ def login():
 
 def access_token(force_refresh=False):
     if not TOKEN_FILE.exists():
-        die(f"로그인이 필요합니다: python \"{Path(__file__).resolve()}\" login")
+        die(f"로그인이 필요합니다: {CLI} login")
     tok = json.loads(TOKEN_FILE.read_text(encoding="utf-8-sig"))
     if force_refresh or time.time() >= tok.get("expires_at", 0):
         new = _post_token({"grant_type": "refresh_token", "refresh_token": tok["refresh_token"],
@@ -491,8 +502,8 @@ def cmd_doctor(a):
         ok = ok and passed
         print(("[OK]   " if passed else "[FAIL] ") + msg + ("" if passed or not fix else f"\n       → {fix}"))
 
-    me = Path(__file__).resolve()
-    check(valid_client_id(setting("SPOTIFY_CLIENT_ID")), "Spotify Client ID", f'python "{me}" setup')
+    me = CLI
+    check(valid_client_id(setting("SPOTIFY_CLIENT_ID")), "Spotify Client ID", f'{me} setup')
     key = setting("LASTFM_API_KEY")
     if key:
         try:
@@ -504,13 +515,13 @@ def cmd_doctor(a):
             check(getattr(e, "code", 0) != 403, f"Last.fm API key ({getattr(e, 'code', '') or type(e).__name__})",
                   "키를 다시 확인하고 setup 재실행")
     else:
-        check(False, "Last.fm API key (없으면 장르 정확도가 낮음)", f'python "{me}" setup')
+        check(False, "Last.fm API key (없으면 장르 정확도가 낮음)", f'{me} setup')
     if not TOKEN_FILE.exists():
         with socket.socket() as s:
             free = s.connect_ex(("127.0.0.1", PORT)) != 0
         check(free, f"로그인 포트 {PORT} 사용 가능",
               "다른 포트를 Dashboard Redirect URI에 등록하고 setup --port <번호>")
-        check(False, "Spotify 로그인", f'python "{me}" login')
+        check(False, "Spotify 로그인", f'{me} login')
     else:
         try:
             u = api("GET", "/me")
@@ -520,7 +531,7 @@ def cmd_doctor(a):
         except urllib.error.HTTPError as e:
             check(False, f"Spotify API {e.code}",
                   "Dashboard → User Management에 본인 이메일 등록, Premium 계정인지 확인" if e.code == 403
-                  else f'python "{me}" login')
+                  else f'{me} login')
     print("준비 완료" if ok else "위 [FAIL] 항목을 해결하세요")
     if not ok:
         raise SystemExit(1)

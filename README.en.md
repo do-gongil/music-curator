@@ -1,4 +1,4 @@
-# spotify-curator
+# music-curator
 
 English · [한국어](README.md) · **[Tutorial](TUTORIAL.en.md)**
 
@@ -10,7 +10,7 @@ A plugin that builds playlists that fit you.
 | `playlist-from-prompt` | Short description → Claude proposes candidates → verified via Spotify search → playlist created | "Make a 25-song rainy-night city pop playlist" |
 | `playlist-mix` | Split a playlist into sub-playlists by similarity group, or reorder it so similar songs flow together (auto backup) | "Split my playlist by genre" |
 | `playlist-report` | Genre distribution, artist concentration, duplicates (read-only) | "Analyze my Liked Songs" |
-| `setup` | Step-by-step key setup, login and checks (`doctor`) | "set up spotify-curator" |
+| `setup` | Step-by-step key setup, login and checks (`doctor`) | "set up music-curator" |
 | `playlist-extend` | Recommend, verify and add N tracks matching a playlist's vibe | "Add 10 similar songs to this playlist" |
 | `track-keybpm` | Look up per-track BPM, key and Camelot on [Which Key & BPM](https://whichkeybpm.com/) through a browser (Aside or Claude in Chrome), cached | "Show BPM and Camelot keys for this playlist" |
 
@@ -23,8 +23,8 @@ Skill instructions and outputs are primarily Korean, but English requests work t
 
 ## Setup (once)
 
-**Easiest:** after installing, tell Claude Code "set up spotify-curator", then get the API keys and enter them. Full walkthrough: [Tutorial](TUTORIAL.en.md).
-Manual steps below. Instead of env vars you can run `python scripts/spotify.py setup` (interactive) to save keys to `~/.spotify-curator/config.json`; env vars take precedence. Check with `python scripts/spotify.py doctor`.
+**Easiest:** after installing, tell Claude Code "set up music-curator", then get the API keys and enter them. Full walkthrough: [Tutorial](TUTORIAL.en.md).
+Manual steps below. Instead of env vars you can run `python scripts/spotify.py setup` (interactive) to save keys to `~/.music-curator/config.json`; env vars take precedence. Check with `python scripts/spotify.py doctor`.
 
 1. **Spotify app**
    - https://developer.spotify.com/dashboard → Create app → API: *Web API*
@@ -47,25 +47,41 @@ Manual steps below. Instead of env vars you can run `python scripts/spotify.py s
    ```
 4. Log in: `python scripts/spotify.py login` (approve in browser). The refresh token expires 6 months after first approval; log in again then.
 
+## Use outside Claude Code (Claude Desktop, Cursor and other MCP apps)
+
+The same features also run as an MCP server. You only need [uv](https://docs.astral.sh/uv/getting-started/installation/).
+
+```
+uvx --from git+https://github.com/do-gongil/music-curator music-curator setup
+```
+The wizard walks you through creating the Spotify app, saves keys to `~/.music-curator/config.json`, logs you in in the browser,
+and registers the server in the app you pick (Claude Desktop, Cursor; the existing config is backed up). Restart the app to see the tools.
+For Claude Code: `claude mcp add music-curator -- uvx --from git+https://github.com/do-gongil/music-curator music-curator serve`.
+
+- Tools: `doctor`, `login`, `list_playlists`, `get_tracks`, `search_tracks`, `create_playlist`, `add_tracks`, `reorder_playlist`, `analyze_playlist`, `set_artist_genres`
+- MCP apps don't pass your shell env vars, so store keys with `setup` (config.json).
+- Browser BPM/key lookup (`track-keybpm`) is plugin-only; over MCP, ordering uses already cached values.
+
 ## Install
 
 In Claude Code:
 ```
-/plugin marketplace add do-gongil/spotify-curator
-/plugin install spotify-curator@spotify-curator
+/plugin marketplace add do-gongil/music-curator
+/plugin install music-curator@music-curator
 ```
 If login is needed while a skill runs, Claude prints the exact command to run.
 For development: clone the repo and run `claude --plugin-dir <clone path>`.
 
 ## Data & security
-- Data lives in `~/.spotify-curator/` (`config.json`, `token.json`, `tags_cache.json`, `keybpm_cache.json`, `work/`, `backups/`); override with `SPOTIFY_CURATOR_HOME`
+- Data lives in `~/.music-curator/` (`config.json`, `token.json`, `tags_cache.json`, `keybpm_cache.json`, `work/`, `backups/`); override with `SPOTIFY_CURATOR_HOME`
 - `config.json` (keys) and `token.json` are stored in **plain text** (0600 on POSIX). Keep it out of shared folders
 - Log out: delete `token.json` and revoke the app under Spotify account settings → Apps
 - New playlists are private. No delete command. Reorders are backed up first
 
 ## Layout
+- `scripts/cli.py`, `scripts/mcp_server.py` — `music-curator` command (setup wizard, `serve` = MCP server wrapping the scripts below)
 - `scripts/spotify.py` — dependency-free Web API CLI (`python scripts/spotify.py -h`)
-- `scripts/tags.py` — artist → genre tags (Last.fm, falling back to Spotify genres), cached in `~/.spotify-curator/tags_cache.json`
+- `scripts/tags.py` — artist → genre tags (Last.fm, falling back to Spotify genres), cached in `~/.music-curator/tags_cache.json`
 - `scripts/keybpm.py` — BPM/key/Camelot cache (`keybpm_cache.json`), pending lookup list, Camelot conversion. It never fetches the site; it validates and stores browser lookups
 - `scripts/group.py` — tag → main genre mapping, grouping, similarity ordering. Fix wrong mappings in the `EXACT`/`SUBSTR` tables
 

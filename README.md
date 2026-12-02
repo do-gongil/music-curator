@@ -1,4 +1,4 @@
-# spotify-curator
+# music-curator
 
 ![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
 ![Spotify](https://img.shields.io/badge/Spotify%20Web%20API-1DB954?style=flat-square&logo=spotify&logoColor=white)
@@ -16,13 +16,13 @@ Claude Code 스킬이 의존성 없는 Python CLI(`scripts/spotify.py`)로 Spoti
 | `playlist-from-prompt` | 짧은 설명 → Claude가 후보 선정 → Spotify 검색으로 실존 검증 → 생성 | "비 오는 밤 운전용 시티팝 25곡 만들어줘" |
 | `playlist-mix` | 한 플레이리스트를 유사 그룹별 하위 플레이리스트로 분할 + 원본을 비슷한 곡끼리 재정렬(자동 백업) | "이 플레이리스트 장르별로 나눠줘" |
 | `playlist-report` | 장르 분포, 아티스트 편중, 중복곡 요약 (읽기 전용) | "내 좋아요 곡 분석해줘" |
-| `setup` | 키 저장, 로그인, 권한 점검(`doctor`)을 단계별 안내 | "spotify-curator 설정해줘" |
+| `setup` | 키 저장, 로그인, 권한 점검(`doctor`)을 단계별 안내 | "music-curator 설정해줘" |
 | `playlist-extend` | 플레이리스트 분위기에 맞는 곡 N개 추천·검증 후 추가 | "이 플레이리스트에 비슷한 곡 10개 더 넣어줘" |
 | `track-keybpm` | 곡별 BPM·Key·Camelot을 [Which Key & BPM](https://whichkeybpm.com/)에서 브라우저(Aside 또는 Claude in Chrome)로 조회해 캐시 | "이 플레이리스트 BPM이랑 카멜롯 알려줘" |
 
 ## How it works
 
-스킬 요청이 `scripts/` 의 서브커맨드를 거쳐 Spotify 플레이리스트가 되기까지의 흐름입니다. 중간 산출물은 `~/.spotify-curator/work/` 에 JSON 으로 남습니다.
+스킬 요청이 `scripts/` 의 서브커맨드를 거쳐 Spotify 플레이리스트가 되기까지의 흐름입니다. 중간 산출물은 `~/.music-curator/work/` 에 JSON 으로 남습니다.
 
 ```mermaid
 flowchart LR
@@ -42,7 +42,7 @@ flowchart LR
 ## Folder structure
 
 ```
-spotify-curator/
+music-curator/
 ├── .claude-plugin/
 │   ├── plugin.json                플러그인 매니페스트
 │   └── marketplace.json           마켓플레이스 등록 정보
@@ -55,6 +55,8 @@ spotify-curator/
 │   ├── track-keybpm/SKILL.md      곡별 BPM·Key·Camelot 브라우저 조회 (Aside → Claude in Chrome)
 │   └── setup/SKILL.md             키 저장 · 로그인 · doctor 점검
 ├── scripts/
+│   ├── cli.py                     music-curator 명령 (setup 마법사, serve = MCP 서버)
+│   ├── mcp_server.py              MCP 도구 (기존 스크립트를 감쌈)
 │   ├── spotify.py                 의존성 없는 Web API CLI (PKCE 로그인, items/search/create/add/replace/backup/doctor)
 │   ├── tags.py                    아티스트 → 장르 태그 (Last.fm, 없으면 Spotify genres), tags_cache.json 캐시
 │   ├── keybpm.py                  BPM·Key·Camelot 조회 결과 검증 + keybpm_cache.json 캐시, Camelot 변환
@@ -62,8 +64,10 @@ spotify-curator/
 ├── tests/
 │   ├── test_group.py              group.py 단위 테스트
 │   ├── test_keybpm.py             keybpm.py 단위 테스트
+│   ├── test_mcp.py                MCP 서버·설정 등록 테스트
 │   └── test_spotify_offline.py    spotify.py 오프라인 테스트
 ├── README.en.md, TUTORIAL.md, TUTORIAL.en.md   영문 README · 튜토리얼
+├── pyproject.toml                 uvx/pip 패키지 정의 (music-curator)
 ├── LICENSE
 └── .gitignore
 ```
@@ -75,8 +79,8 @@ spotify-curator/
 
 ## 설정 (1회)
 
-**가장 쉬운 방법:** 설치 후 Claude Code에 "spotify-curator 설정해줘"라고 말한 후 API 키를 발급하여 입력하면 된다. 자세한 과정은 [튜토리얼](TUTORIAL.md).
-아래는 수동 설정 방법이다. 환경변수 대신 `python scripts/spotify.py setup`(대화형)으로 `~/.spotify-curator/config.json`에 저장해도 되며, 환경변수가 있으면 우선한다. 점검: `python scripts/spotify.py doctor`.
+**가장 쉬운 방법:** 설치 후 Claude Code에 "music-curator 설정해줘"라고 말한 후 API 키를 발급하여 입력하면 된다. 자세한 과정은 [튜토리얼](TUTORIAL.md).
+아래는 수동 설정 방법이다. 환경변수 대신 `python scripts/spotify.py setup`(대화형)으로 `~/.music-curator/config.json`에 저장해도 되며, 환경변수가 있으면 우선한다. 점검: `python scripts/spotify.py doctor`.
 
 1. **Spotify 앱**
    - https://developer.spotify.com/dashboard → Create app → API: *Web API*
@@ -99,18 +103,33 @@ spotify-curator/
    ```
 4. 로그인: `python scripts/spotify.py login` (브라우저 승인). refresh token은 최초 승인 후 6개월에 만료되므로 그때 다시 로그인.
 
+## Claude Code 밖에서 쓰기 (Claude Desktop · Cursor 등 MCP 앱)
+
+플러그인 대신 MCP 서버로도 쓸 수 있다. [uv](https://docs.astral.sh/uv/getting-started/installation/)만 있으면 된다.
+
+```
+uvx --from git+https://github.com/do-gongil/music-curator music-curator setup
+```
+설정 마법사가 Spotify 앱 만들기 안내 → 키 저장(`~/.music-curator/config.json`) → 브라우저 로그인 →
+쓸 앱(Claude Desktop, Cursor) 설정 파일에 서버 등록(기존 파일은 백업)까지 진행한다. 앱을 재시작하면 도구가 보인다.
+Claude Code에는 `claude mcp add music-curator -- uvx --from git+https://github.com/do-gongil/music-curator music-curator serve`.
+
+- 도구: `doctor`, `login`, `list_playlists`, `get_tracks`, `search_tracks`, `create_playlist`, `add_tracks`, `reorder_playlist`, `analyze_playlist`, `set_artist_genres`
+- MCP 앱은 셸 환경변수를 넘겨주지 않으므로 키는 `setup`으로 config.json에 저장한다.
+- BPM·Key 브라우저 조회(`track-keybpm`)는 플러그인 전용이다. MCP에서는 이미 캐시된 값만 정렬에 쓴다.
+
 ## 설치
 
 Claude Code에서:
 ```
-/plugin marketplace add do-gongil/spotify-curator
-/plugin install spotify-curator@spotify-curator
+/plugin marketplace add do-gongil/music-curator
+/plugin install music-curator@music-curator
 ```
 스킬 실행 중 로그인이 필요하면 Claude가 실행할 명령을 알려준다.
 개발 중에는 저장소를 클론해서 `claude --plugin-dir <클론 경로>`.
 
 ## 데이터와 보안
-- 데이터 위치: `~/.spotify-curator/` (`config.json`, `token.json`, `tags_cache.json`, `keybpm_cache.json`, `work/`, `backups/`). `SPOTIFY_CURATOR_HOME`으로 변경 가능
+- 데이터 위치: `~/.music-curator/` (`config.json`, `token.json`, `tags_cache.json`, `keybpm_cache.json`, `work/`, `backups/`). `SPOTIFY_CURATOR_HOME`으로 변경 가능
 - `config.json`(키)과 `token.json`은 **평문**으로 저장된다 (POSIX에선 0600). 공유 폴더에 두지 말 것
 - 로그아웃: `token.json` 삭제 후 Spotify 계정 설정 → Apps에서 앱 접근 해제
 - 새로 만드는 플레이리스트는 비공개. 삭제 기능은 없음. 재정렬 전에는 자동 백업

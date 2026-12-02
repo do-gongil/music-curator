@@ -207,3 +207,15 @@ def test_valid_client_id():
     assert spotify.valid_client_id("0123456789abcdef0123456789abcdef")
     assert not spotify.valid_client_id("<client id>")
     assert not spotify.valid_client_id(None)
+
+
+def test_default_home_keeps_pre_rename_folder(tmp_path, monkeypatch):
+    monkeypatch.delenv("MUSIC_CURATOR_HOME", raising=False)
+    monkeypatch.delenv("SPOTIFY_CURATOR_HOME", raising=False)
+    assert spotify.default_home(tmp_path) == tmp_path / ".music-curator"  # fresh install
+    (tmp_path / ".spotify-curator").mkdir()
+    assert spotify.default_home(tmp_path) == tmp_path / ".spotify-curator"  # old data only
+    (tmp_path / ".music-curator").mkdir()
+    assert spotify.default_home(tmp_path) == tmp_path / ".music-curator"  # new wins once it exists
+    monkeypatch.setenv("MUSIC_CURATOR_HOME", str(tmp_path / "x"))
+    assert spotify.default_home(tmp_path) == tmp_path / "x"

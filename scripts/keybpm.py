@@ -10,7 +10,7 @@ Usage:
     python keybpm.py <tracks.json> [--out keybpm.json]               # tracks joined with cached values
 results.json: [{"uri", "key": "F# minor", "bpm": 133.9, "camelot"?, "time_signature"?, "matched"?}]
               or [{"uri", "missing": true}] when the site has no data for that track.
-Cache: ~/.spotify-curator/keybpm_cache.json, keyed by Spotify track id.
+Cache: ~/.music-curator/keybpm_cache.json, keyed by Spotify track id.
 """
 import argparse
 import datetime

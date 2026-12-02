@@ -6,13 +6,13 @@ description: Spotify 플레이리스트(또는 곡)의 BPM, 키(key), Camelot �
 # BPM · Key · Camelot 조회
 
 Spotify audio-features API는 신규 앱에 막혀 있어서, 값은 **Which Key & BPM**(whichkeybpm.com, Songstats 카탈로그, 무료·계정 불필요)에서 브라우저로 조회한다.
-조회 결과는 `~/.spotify-curator/keybpm_cache.json`에 쌓여 같은 곡은 다시 조회하지 않는다.
+조회 결과는 `~/.music-curator/keybpm_cache.json`에 쌓여 같은 곡은 다시 조회하지 않는다.
 
 스크립트 경로 `<S>` = `${CLAUDE_PLUGIN_ROOT}/scripts` (비어 있으면 이 SKILL.md 기준 `../../scripts`)의 **절대경로로 치환해** 실행한다. 셸 변수는 호출 사이에 유지되지 않으니 쓰지 않는다.
 
-1. `python "<S>/spotify.py" items "<플레이리스트>" --out ~/.spotify-curator/work/kb_tracks.json`
+1. `python "<S>/spotify.py" items "<플레이리스트>" --out ~/.music-curator/work/kb_tracks.json`
    (곡 하나만이면 `search "Artist - Title" --out ...` 결과를 써도 된다.)
-2. `python "<S>/keybpm.py" ~/.spotify-curator/work/kb_tracks.json --pending --out ~/.spotify-curator/work/kb_pending.json`
+2. `python "<S>/keybpm.py" ~/.music-curator/work/kb_tracks.json --pending --out ~/.music-curator/work/kb_pending.json`
    0곡이면 5단계로 간다.
 3. **브라우저 조회** — 사이트 한도가 IP당 시간당 60회이므로 **1시간에 최대 50곡**. 더 많으면 사용자에게 남은 곡 수와 예상 시간(50곡/시간)을 알리고 다음 분량은 1시간 뒤 이어서 한다.
    조회는 **10곡씩 끊어서** 하고, 10곡마다 바로 4단계(`--put`)로 저장한다 (중간에 끊겨도 앞 결과가 남는다).
@@ -33,10 +33,10 @@ Spotify audio-features API는 신규 앱에 막혀 있어서, 값은 **Which Key
      Spotify 링크 검색은 그 녹음을 직접 찾으므로, **결과가 1건이고 아티스트가 맞으면** 제목이 다른 언어 표기여도 인정한다(예: "Tree" ↔ "나무").
    - **`missing: true`**: 페이지가 결과 0건을 명시하거나, 맞는 카드는 있는데 key/BPM 칸이 비어 있을 때만. 캐시에 남아 다시 조회되지 않는다.
    - **빼기**(results에 넣지 않음 → 다음에 다시 pending): 로딩 중, 에러, 한도 초과, 타임아웃, 조건에 맞는 카드 없음(리믹스·커버만 나옴).
-4. 결과를 `~/.spotify-curator/work/kb_results.json`에 쓰고 `python "<S>/keybpm.py" --put ~/.spotify-curator/work/kb_results.json`.
+4. 결과를 `~/.music-curator/work/kb_results.json`에 쓰고 `python "<S>/keybpm.py" --put ~/.music-curator/work/kb_results.json`.
    거부되면(key 해석 불가, BPM 40–250 밖, camelot이 key와 불일치) 캐시는 바뀌지 않는다. 해당 곡을 results에서 빼고 다시 실행한다. 값을 추측해 채우지 않는다.
    잘못 저장된 곡은 올바른 값으로 다시 `--put`하면 덮어쓴다. 재조회하려면 캐시 파일에서 그 track id 항목을 지운다.
-5. `python "<S>/keybpm.py" ~/.spotify-curator/work/kb_tracks.json --out ~/.spotify-curator/work/kb_table.json`
+5. `python "<S>/keybpm.py" ~/.music-curator/work/kb_tracks.json --out ~/.music-curator/work/kb_table.json`
    출력으로 표를 보여준다: 곡 | 아티스트 | Key | BPM | Camelot. 값이 없는 곡은 "—".
    사용자가 원하면 Camelot 순(같은 번호 → ±1 이웃)이나 BPM 순으로 정렬해 보여준다. 플레이리스트 순서 변경은 `replace --allow-change`(자동 백업, 사용자 확인 필수).
 

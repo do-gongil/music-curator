@@ -12,14 +12,14 @@ From install to your first playlist in about 10 minutes.
 ## 1. Install the plugin
 In Claude Code:
 ```
-/plugin marketplace add do-gongil/spotify-curator
-/plugin install spotify-curator@spotify-curator
+/plugin marketplace add do-gongil/music-curator
+/plugin install music-curator@music-curator
 ```
 
 ## 2. Setup (let Claude drive)
 Tell Claude Code:
 ```
-set up spotify-curator
+set up music-curator
 ```
 Claude walks you through it with the `setup` skill. The only manual part is getting keys from two websites.
 
@@ -52,7 +52,7 @@ Claude walks you through it with the `setup` skill. The only manual part is gett
   준비 완료
   ```
 
-Settings are saved to `~/.spotify-curator/config.json`, so no env vars or terminal restart are needed.
+Settings are saved to `~/.music-curator/config.json`, so no env vars or terminal restart are needed.
 
 ## 3. Try it
 
@@ -67,7 +67,7 @@ Settings are saved to `~/.spotify-curator/config.json`, so no env vars or termin
 Claude always shows the track list and asks before changing anything on Spotify. Reorders are backed up first.
 
 ## 4. Troubleshooting
-Say "check spotify-curator" and Claude runs `doctor` to find the cause.
+Say "check music-curator" and Claude runs `doctor` to find the cause.
 
 | Symptom | Cause / fix |
 |---|---|
@@ -79,6 +79,6 @@ Say "check spotify-curator" and Claude runs `doctor` to find the cause.
 | Followed playlists can't be read | Spotify API limit. Only playlists you own or collaborate on |
 
 ## 5. Log out / uninstall
-- Delete the `~/.spotify-curator/` folder (token, config, cache, backups)
+- Delete the `~/.music-curator/` folder (token, config, cache, backups)
 - Spotify account settings → **Apps**: remove access
-- `/plugin uninstall spotify-curator`
+- `/plugin uninstall music-curator`

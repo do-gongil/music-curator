@@ -1,6 +1,6 @@
 ---
 name: setup
-description: spotify-curator 최초 설정과 문제 진단. Spotify Client ID·Last.fm 키 저장, 로그인, 권한 점검을 단계별로 안내한다. "spotify-curator 설정해줘", "스포티파이 연결이 안 돼", "403 떠" 같은 요청이나 다른 스킬이 로그인/키 오류로 막혔을 때 사용. Also for "set up spotify-curator", "spotify login fails".
+description: music-curator 최초 설정과 문제 진단. Spotify Client ID·Last.fm 키 저장, 로그인, 권한 점검을 단계별로 안내한다. "music-curator 설정해줘", "스포티파이 연결이 안 돼", "403 떠" 같은 요청이나 다른 스킬이 로그인/키 오류로 막혔을 때 사용. Also for "set up music-curator", "spotify login fails".
 ---
 
 # 설정 / 진단
@@ -19,4 +19,4 @@ description: spotify-curator 최초 설정과 문제 진단. Spotify Client ID·
 5. `Spotify 로그인` FAIL → `python "<S>/spotify.py" login` 실행 (사용자가 브라우저에서 승인, 최대 5분 대기).
 6. 다시 `doctor`. 403이면 User Management/Premium을, 다른 FAIL은 출력된 → 안내를 따른다.
 
-값은 `~/.spotify-curator/config.json`에 저장되며 환경변수가 있으면 환경변수가 우선한다. 키 값을 응답에 다시 출력하지 않는다.
+값은 `~/.music-curator/config.json`에 저장되며 환경변수가 있으면 환경변수가 우선한다. 키 값을 응답에 다시 출력하지 않는다.

@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "music-curator"
+version = "0.4.0"
+description = "Curate Spotify playlists from any MCP app (Claude Desktop, Cursor, Claude Code): build from a description, group by genre, reorder similar songs together."
+readme = "README.en.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = ["mcp>=2.3,<3"]
+
+[project.scripts]
+music-curator = "music_curator.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/do-gongil/music-curator"
+
+[tool.setuptools]
+package-dir = { music_curator = "scripts" }
+packages = ["music_curator"]

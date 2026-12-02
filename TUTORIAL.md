@@ -12,14 +12,14 @@
 ## 1. 플러그인 설치
 Claude Code에서:
 ```
-/plugin marketplace add do-gongil/spotify-curator
-/plugin install spotify-curator@spotify-curator
+/plugin marketplace add do-gongil/music-curator
+/plugin install music-curator@music-curator
 ```
 
 ## 2. 설정 (Claude에게 맡기기)
 Claude Code에 이렇게 말합니다.
 ```
-spotify-curator 설정해줘
+music-curator 설정해줘
 ```
 Claude가 `setup` 스킬로 아래 과정을 안내합니다. 직접 해야 하는 것은 웹사이트 두 곳에서 키를 받는 일뿐입니다.
 
@@ -52,7 +52,7 @@ Claude가 `setup` 스킬로 아래 과정을 안내합니다. 직접 해야 하�
   준비 완료
   ```
 
-설정값은 `~/.spotify-curator/config.json`에 저장되므로 환경변수 설정이나 터미널 재시작이 필요 없습니다.
+설정값은 `~/.music-curator/config.json`에 저장되므로 환경변수 설정이나 터미널 재시작이 필요 없습니다.
 
 ## 3. 써보기
 
@@ -67,7 +67,7 @@ Claude가 `setup` 스킬로 아래 과정을 안내합니다. 직접 해야 하�
 Claude는 항상 곡 목록을 먼저 보여주고 확인을 받은 뒤 Spotify에 반영합니다. 순서를 바꾸기 전에는 자동으로 백업합니다.
 
 ## 4. 문제 해결
-"spotify-curator 점검해줘"라고 말하면 Claude가 `doctor`를 실행해 원인을 알려줍니다.
+"music-curator 점검해줘"라고 말하면 Claude가 `doctor`를 실행해 원인을 알려줍니다.
 
 | 증상 | 원인 / 해결 |
 |---|---|
@@ -79,6 +79,6 @@ Claude는 항상 곡 목록을 먼저 보여주고 확인을 받은 뒤 Spotify�
 | 팔로우한 플레이리스트가 안 읽힘 | Spotify API 제한. 본인 소유/공동 플레이리스트만 가능 |
 
 ## 5. 로그아웃 / 삭제
-- `~/.spotify-curator/` 폴더 삭제 (토큰·설정·캐시·백업)
+- `~/.music-curator/` 폴더 삭제 (토큰·설정·캐시·백업)
 - Spotify 계정 설정 → **Apps**에서 앱 접근 해제
-- `/plugin uninstall spotify-curator`
+- `/plugin uninstall music-curator`
