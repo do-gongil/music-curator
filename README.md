@@ -20,6 +20,16 @@ Claude Code 스킬이 의존성 없는 Python CLI(`scripts/spotify.py`)로 Spoti
 | `playlist-extend` | 플레이리스트 분위기에 맞는 곡 N개 추천·검증 후 추가 | "이 플레이리스트에 비슷한 곡 10개 더 넣어줘" |
 | `track-keybpm` | 곡별 BPM·Key·Camelot을 [Which Key & BPM](https://whichkeybpm.com/)에서 브라우저(Aside 또는 Claude in Chrome)로 조회해 캐시 | "이 플레이리스트 BPM이랑 카멜롯 알려줘" |
 
+### 사용하는 앱 고르기
+
+| 앱 | 설치 | BPM·Key 조회에 필요한 것 |
+|---|---|---|
+| Claude Code | [플러그인](#설치) | Aside 또는 Claude in Chrome |
+| Claude Desktop | [`uvx … setup`](#claude-code-밖에서-쓰기-claude-desktop--cursor-등-mcp-앱) | Claude in Chrome 확장 |
+| Cursor 등 MCP 앱 | [`uvx … setup`](#claude-code-밖에서-쓰기-claude-desktop--cursor-등-mcp-앱) | 브라우저 MCP (예: Playwright MCP) |
+
+기능은 같다. BPM·Key 조회만 그 앱에 브라우저 도구가 있어야 하고, 없으면 이미 캐시된 값만 쓴다.
+
 ## How it works
 
 스킬 요청이 `scripts/` 의 서브커맨드를 거쳐 Spotify 플레이리스트가 되기까지의 흐름입니다. 중간 산출물은 `~/.music-curator/work/` 에 JSON 으로 남습니다.
@@ -57,6 +67,7 @@ music-curator/
 ├── scripts/
 │   ├── cli.py                     music-curator 명령 (setup 마법사, serve = MCP 서버)
 │   ├── mcp_server.py              MCP 도구 (기존 스크립트를 감쌈)
+│   ├── mcp_prompts.py             MCP 프롬프트 (스킬을 MCP 도구 기준으로 옮김)
 │   ├── spotify.py                 의존성 없는 Web API CLI (PKCE 로그인, items/search/create/add/replace/backup/doctor)
 │   ├── tags.py                    아티스트 → 장르 태그 (Last.fm, 없으면 Spotify genres), tags_cache.json 캐시
 │   ├── keybpm.py                  BPM·Key·Camelot 조회 결과 검증 + keybpm_cache.json 캐시, Camelot 변환
@@ -114,9 +125,10 @@ uvx --from git+https://github.com/do-gongil/music-curator music-curator setup
 쓸 앱(Claude Desktop, Cursor) 설정 파일에 서버 등록(기존 파일은 백업)까지 진행한다. 앱을 재시작하면 도구가 보인다.
 Claude Code에는 `claude mcp add music-curator -- uvx --from git+https://github.com/do-gongil/music-curator music-curator serve`.
 
-- 도구: `doctor`, `login`, `list_playlists`, `get_tracks`, `search_tracks`, `create_playlist`, `add_tracks`, `reorder_playlist`, `analyze_playlist`, `set_artist_genres`
+- 도구: `doctor`, `login`, `list_playlists`, `get_tracks`, `search_tracks`, `create_playlist`, `add_tracks`, `reorder_playlist`, `analyze_playlist`, `set_artist_genres`, `keybpm_pending`, `keybpm_save`, `get_keybpm`
+- 프롬프트(스킬과 같은 작업 순서): `from_prompt`, `extend`, `mix`, `curate`, `report`, `keybpm`, `setup`. 앱의 프롬프트 메뉴(Claude Desktop은 `+` → music-curator)에서 고른다.
+- BPM·Key 조회: 서버가 조회할 주소를 주면 앱의 브라우저 도구가 페이지를 열어 읽고, 결과를 서버가 검증해 캐시한다.
 - MCP 앱은 셸 환경변수를 넘겨주지 않으므로 키는 `setup`으로 config.json에 저장한다.
-- BPM·Key 브라우저 조회(`track-keybpm`)는 플러그인 전용이다. MCP에서는 이미 캐시된 값만 정렬에 쓴다.
 
 ## 설치
 

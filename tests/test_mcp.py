@@ -44,3 +44,28 @@ def test_search_tracks_shape(monkeypatch):
     monkeypatch.setattr(spotify, "api", lambda *a, **k: {"tracks": {"items": [item]}})
     [r] = mcp_server.search_tracks(["NewJeans - Ditto"])
     assert r["uri"] == item["uri"] and r["confidence"] == 1.0 and r["artists"] == ["NewJeans"]
+
+
+def test_keybpm_tools_roundtrip_and_reject(tmp_path, monkeypatch):
+    import keybpm
+    monkeypatch.setattr(keybpm, "CACHE", tmp_path / "cache.json")
+    monkeypatch.setattr(spotify, "WORK", tmp_path / "work")
+    a, b = "spotify:track:" + "A" * 22, "spotify:track:" + "B" * 22
+    tracks = [{"uri": a, "name": "Ditto", "artists": ["NewJeans"]}, {"uri": b, "name": "X", "artists": ["Y"]}]
+    monkeypatch.setattr(spotify, "read_tracks", lambda p: tracks)
+    assert [p["uri"] for p in mcp_server.keybpm_pending("pl")] == [a, b]
+
+    with pytest.raises(mcp_server.ToolError, match="거부"):  # one bad row -> nothing saved
+        mcp_server.keybpm_save([{"uri": a, "key": "F# minor", "bpm": 134}, {"uri": b, "key": "nonsense", "bpm": 120}])
+    assert not keybpm.CACHE.exists()
+
+    mcp_server.keybpm_save([{"uri": a, "key": "F# minor", "bpm": 133.9}, {"uri": b, "missing": True}])
+    assert mcp_server.keybpm_pending("pl") == []
+    rows = mcp_server.get_keybpm("pl")
+    assert rows[0]["camelot"] == "11A" and rows[1]["camelot"] is None
+
+
+def test_prompts_registered():
+    import asyncio
+    names = {p.name for p in asyncio.run(mcp_server.mcp.list_prompts())}
+    assert names == {"from_prompt", "extend", "mix", "curate", "report", "keybpm", "setup"}

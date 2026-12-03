@@ -14,6 +14,16 @@ A plugin that builds playlists that fit you.
 | `playlist-extend` | Recommend, verify and add N tracks matching a playlist's vibe | "Add 10 similar songs to this playlist" |
 | `track-keybpm` | Look up per-track BPM, key and Camelot on [Which Key & BPM](https://whichkeybpm.com/) through a browser (Aside or Claude in Chrome), cached | "Show BPM and Camelot keys for this playlist" |
 
+### Pick your app
+
+| App | Install | Needed for BPM/key lookup |
+|---|---|---|
+| Claude Code | [plugin](#install) | Aside or Claude in Chrome |
+| Claude Desktop | [`uvx … setup`](#use-outside-claude-code-claude-desktop-cursor-and-other-mcp-apps) | Claude in Chrome extension |
+| Cursor and other MCP apps | [`uvx … setup`](#use-outside-claude-code-claude-desktop-cursor-and-other-mcp-apps) | a browser MCP (e.g. Playwright MCP) |
+
+Features are the same. Only BPM/key lookup needs a browser tool in the app; without one, cached values are used.
+
 Skill instructions and outputs are primarily Korean, but English requests work too.
 
 ## Requirements
@@ -58,9 +68,10 @@ The wizard walks you through creating the Spotify app, saves keys to `~/.music-c
 and registers the server in the app you pick (Claude Desktop, Cursor; the existing config is backed up). Restart the app to see the tools.
 For Claude Code: `claude mcp add music-curator -- uvx --from git+https://github.com/do-gongil/music-curator music-curator serve`.
 
-- Tools: `doctor`, `login`, `list_playlists`, `get_tracks`, `search_tracks`, `create_playlist`, `add_tracks`, `reorder_playlist`, `analyze_playlist`, `set_artist_genres`
+- Tools: `doctor`, `login`, `list_playlists`, `get_tracks`, `search_tracks`, `create_playlist`, `add_tracks`, `reorder_playlist`, `analyze_playlist`, `set_artist_genres`, `keybpm_pending`, `keybpm_save`, `get_keybpm`
+- Prompts (same steps as the skills): `from_prompt`, `extend`, `mix`, `curate`, `report`, `keybpm`, `setup`. Pick them from the app's prompt menu (Claude Desktop: `+` → music-curator).
+- BPM/key lookup: the server hands out lookup URLs, the app's browser tool opens and reads them, and the server validates and caches the results.
 - MCP apps don't pass your shell env vars, so store keys with `setup` (config.json).
-- Browser BPM/key lookup (`track-keybpm`) is plugin-only; over MCP, ordering uses already cached values.
 
 ## Install
 
@@ -79,7 +90,7 @@ For development: clone the repo and run `claude --plugin-dir <clone path>`.
 - New playlists are private. No delete command. Reorders are backed up first
 
 ## Layout
-- `scripts/cli.py`, `scripts/mcp_server.py` — `music-curator` command (setup wizard, `serve` = MCP server wrapping the scripts below)
+- `scripts/cli.py`, `scripts/mcp_server.py`, `scripts/mcp_prompts.py` — `music-curator` command (setup wizard, `serve` = MCP server wrapping the scripts below; prompts mirror the skills)
 - `scripts/spotify.py` — dependency-free Web API CLI (`python scripts/spotify.py -h`)
 - `scripts/tags.py` — artist → genre tags (Last.fm, falling back to Spotify genres), cached in `~/.music-curator/tags_cache.json`
 - `scripts/keybpm.py` — BPM/key/Camelot cache (`keybpm_cache.json`), pending lookup list, Camelot conversion. It never fetches the site; it validates and stores browser lookups
