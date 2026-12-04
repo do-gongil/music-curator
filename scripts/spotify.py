@@ -124,13 +124,13 @@ def resolve_playlist(query, playlists, exact=False):
 
 def out_path(path, default):
     p = Path(path).expanduser() if path else default
-    if p.resolve() == TOKEN_FILE.resolve():
+    if p.resolve() in {f.resolve() for f in (TOKEN_FILE, HOME / "yt_token.json", CONFIG_FILE)}:
         die("--out이 토큰 파일을 가리킵니다.")
     p.parent.mkdir(parents=True, exist_ok=True)
     return p
 
 
-def load_uris(path, key=None):
+def load_uris(path, key=None, prefix="spotify:track:"):
     data = json.loads(Path(path).expanduser().read_text(encoding="utf-8-sig"))
     for part in (key.split(".") if key else []):
         if not isinstance(data, dict) or part not in data:
@@ -139,7 +139,7 @@ def load_uris(path, key=None):
     if not isinstance(data, list):
         die(f"{path}{'의 ' + key if key else ''}가 리스트가 아닙니다.")
     uris = [x["uri"] if isinstance(x, dict) else x for x in data]
-    bad = [u for u in uris if not (isinstance(u, str) and u.startswith("spotify:track:"))]
+    bad = [u for u in uris if not (isinstance(u, str) and u.startswith(prefix))]
     if bad:
         die(f"track uri가 아닌 값이 있습니다: {bad[:3]}")
     return uris
@@ -190,27 +190,25 @@ def _post_token(form):
     return tok
 
 
-def _save_token(tok):
+def _save_token(tok, path=None):
+    path = path or TOKEN_FILE
     HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
-    tmp = TOKEN_FILE.with_suffix(".tmp")
+    tmp = path.with_suffix(".tmp")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(tok, f)
-    os.replace(tmp, TOKEN_FILE)
+    os.replace(tmp, path)
 
 
-def login():
-    cid = client_id()
-    verifier = secrets.token_urlsafe(64)
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+def oauth_callback(make_url, port, label):
+    """Serve http://127.0.0.1:<port>/callback (port 0 = any free port), open make_url(port) in the browser and
+    wait up to 5 minutes. Returns (query params, port). Requests without the right state are ignored."""
     state = secrets.token_urlsafe(16)
-    url = AUTH_URL + "?" + urllib.parse.urlencode({
-        "client_id": cid, "response_type": "code", "redirect_uri": REDIRECT_URI,
-        "scope": SCOPES, "code_challenge_method": "S256", "code_challenge": challenge, "state": state,
-    })
     result = {}
 
     class Handler(http.server.BaseHTTPRequestHandler):
+        timeout = 10  # a silent local connection can't stall the login loop
+
         def do_GET(self):
             u = urllib.parse.urlparse(self.path)
             qs = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
@@ -227,8 +225,10 @@ def login():
         def log_message(self, *a):
             pass
 
-    server = http.server.HTTPServer(("127.0.0.1", PORT), Handler)
-    print(f"브라우저에서 Spotify 로그인을 진행하세요. 열리지 않으면 이 URL을 여세요:\n{url}")
+    server = http.server.HTTPServer(("127.0.0.1", port), Handler)
+    port = server.server_port
+    url = make_url(port, state)
+    print(f"브라우저에서 {label} 로그인을 진행하세요. 열리지 않으면 이 URL을 여세요:\n{url}")
     webbrowser.open(url)
     deadline = time.time() + 300
     server.timeout = 5
@@ -237,6 +237,21 @@ def login():
     server.server_close()
     if "code" not in result:
         die(f"로그인 실패: {result.get('error', '응답 없음(시간 초과)')}")
+    return result, port
+
+
+def pkce():
+    verifier = secrets.token_urlsafe(64)
+    return verifier, base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+
+
+def login():
+    cid = client_id()
+    verifier, challenge = pkce()
+    result, _ = oauth_callback(lambda port, state: AUTH_URL + "?" + urllib.parse.urlencode({
+        "client_id": cid, "response_type": "code", "redirect_uri": REDIRECT_URI,
+        "scope": SCOPES, "code_challenge_method": "S256", "code_challenge": challenge, "state": state,
+    }), PORT, "Spotify")
     tok = _post_token({"grant_type": "authorization_code", "code": result["code"],
                        "redirect_uri": REDIRECT_URI, "client_id": cid, "code_verifier": verifier})
     _save_token(tok)
@@ -493,6 +508,20 @@ def cmd_setup(a):
     cmd_doctor(a)
 
 
+def lastfm_check():
+    """(passed, label, fix) for the Last.fm key; shared by both platforms' doctor."""
+    key = setting("LASTFM_API_KEY")
+    if not key:
+        return False, "Last.fm API key (없으면 장르 정확도가 낮음)", f"{CLI} setup"
+    try:
+        q = urllib.parse.urlencode({"method": "artist.gettoptags", "artist": "Radiohead", "api_key": key, "format": "json"})
+        with urllib.request.urlopen("https://ws.audioscrobbler.com/2.0/?" + q, timeout=20) as r:
+            return "error" not in json.load(r), "Last.fm API key", "키를 다시 확인하고 setup 재실행"
+    except (urllib.error.URLError, json.JSONDecodeError) as e:
+        return (getattr(e, "code", 0) != 403, f"Last.fm API key ({getattr(e, 'code', '') or type(e).__name__})",
+                "키를 다시 확인하고 setup 재실행")
+
+
 def cmd_doctor(a):
     import socket
     ok = True
@@ -504,18 +533,7 @@ def cmd_doctor(a):
 
     me = CLI
     check(valid_client_id(setting("SPOTIFY_CLIENT_ID")), "Spotify Client ID", f'{me} setup')
-    key = setting("LASTFM_API_KEY")
-    if key:
-        try:
-            q = urllib.parse.urlencode({"method": "artist.gettoptags", "artist": "Radiohead",
-                                        "api_key": key, "format": "json"})
-            with urllib.request.urlopen("https://ws.audioscrobbler.com/2.0/?" + q, timeout=20) as r:
-                check("error" not in json.load(r), "Last.fm API key", "키를 다시 확인하고 setup 재실행")
-        except (urllib.error.URLError, json.JSONDecodeError) as e:
-            check(getattr(e, "code", 0) != 403, f"Last.fm API key ({getattr(e, 'code', '') or type(e).__name__})",
-                  "키를 다시 확인하고 setup 재실행")
-    else:
-        check(False, "Last.fm API key (없으면 장르 정확도가 낮음)", f'{me} setup')
+    check(*lastfm_check())
     if not TOKEN_FILE.exists():
         with socket.socket() as s:
             free = s.connect_ex(("127.0.0.1", PORT)) != 0

@@ -5,7 +5,7 @@
     {
       "name": "music-curator",
       "source": "./",
-      "description": "Spotify 플레이리스트 큐레이션 스킬 모음 / Spotify playlist curation skills"
+      "description": "Spotify·YouTube Music 플레이리스트 큐레이션 스킬 모음 / Spotify and YouTube Music playlist curation skills"
     }
   ]
 }

@@ -69,3 +69,31 @@ def test_prompts_registered():
     import asyncio
     names = {p.name for p in asyncio.run(mcp_server.mcp.list_prompts())}
     assert names == {"from_prompt", "extend", "mix", "curate", "report", "keybpm", "setup"}
+
+
+def test_platform_routing_and_youtube_search(tmp_path, monkeypatch):
+    import ytmusic
+    monkeypatch.setattr(spotify, "setting", lambda name, default=None: default)  # no config: Spotify default
+    assert mcp_server._mod() is spotify
+    assert mcp_server._mod(None, ["ytmusic:track:AAAAAAAAAAA"]) is ytmusic
+    assert mcp_server._mod("ytmusic") is ytmusic
+    with pytest.raises(mcp_server.ToolError):
+        mcp_server._mod("tidal")
+
+    monkeypatch.setattr(ytmusic, "CACHE", tmp_path / "yt_cache.json")
+    monkeypatch.setattr(ytmusic, "spotify_ready", lambda: False)
+    with pytest.raises(mcp_server.ToolError, match="yt_search_pending"):
+        mcp_server.search_tracks(["Bronze - Time Slip"], platform="ytmusic")
+    [p] = mcp_server.yt_search_pending(["Bronze - Time Slip"])
+    assert p["lookup_url"].startswith("https://www.youtube.com/results?search_query=")
+    monkeypatch.setattr(ytmusic, "api", lambda *a, **k: {"items": [
+        {"id": "AAAAAAAAAAA", "snippet": {"title": "Time Slip", "channelTitle": "Bronze - Topic"}}]})
+    mcp_server.yt_search_save([{"query": "Bronze - Time Slip", "videoId": "AAAAAAAAAAA"}])
+    [r] = mcp_server.search_tracks(["Bronze - Time Slip"], platform="ytmusic")
+    assert r["uri"] == "ytmusic:track:AAAAAAAAAAA" and r["confidence"] == 1.0
+
+
+def test_youtube_tools_registered():
+    import asyncio
+    names = {t.name for t in asyncio.run(mcp_server.mcp.list_tools())}
+    assert {"yt_search_pending", "yt_search_save", "search_tracks", "reorder_playlist"} <= names

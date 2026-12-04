@@ -10,7 +10,8 @@ Usage:
     python keybpm.py <tracks.json> [--out keybpm.json]               # tracks joined with cached values
 results.json: [{"uri", "key": "F# minor", "bpm": 133.9, "camelot"?, "time_signature"?, "matched"?}]
               or [{"uri", "missing": true}] when the site has no data for that track.
-Cache: ~/.music-curator/keybpm_cache.json, keyed by Spotify track id.
+Cache: ~/.music-curator/keybpm_cache.json, keyed by Spotify track id or "yt:<videoId>".
+Spotify tracks are looked up by their Spotify link (exact recording); YouTube Music tracks by "artist title" text.
 """
 import argparse
 import datetime
@@ -29,12 +30,24 @@ PITCH = {"C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "F": 5,
          "F#": 6, "Gb": 6, "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11}
 KEY_RE = re.compile(r"^([A-G])([#b]?)\s*(major|minor|maj|min|m)?$", re.IGNORECASE)
 ID_RE = re.compile(r"^spotify:track:([A-Za-z0-9]{22})$")
+YT_RE = re.compile(r"^ytmusic:track:([A-Za-z0-9_-]{11})$")
 BPM_RANGE = (40, 250)
 
 
 def track_id(uri):
-    m = ID_RE.match(uri or "")
-    return m.group(1) if m else None
+    """Cache key: Spotify track id, or "yt:<videoId>" for YouTube Music."""
+    m = ID_RE.fullmatch(uri or "")
+    if m:
+        return m.group(1)
+    m = YT_RE.fullmatch(uri or "")
+    return "yt:" + m.group(1) if m else None
+
+
+def lookup(track, tid):
+    if tid.startswith("yt:"):  # no Spotify link: search by text, so the title must match too
+        text = f"{(track.get('artists') or [''])[0]} {track.get('name', '')}".strip()
+        return {"lookup_url": SEARCH + urllib.parse.quote(text, safe=""), "by": "text"}
+    return {"lookup_url": SEARCH + urllib.parse.quote(f"https://open.spotify.com/track/{tid}", safe="")}
 
 
 def normalize_key(text):
@@ -133,8 +146,7 @@ def main(argv=None):
             if tid in cache or tid in seen:
                 continue
             seen.add(tid)
-            pending.append({"uri": t["uri"], "name": t.get("name", ""), "artists": t.get("artists", []),
-                            "lookup_url": SEARCH + urllib.parse.quote(f"https://open.spotify.com/track/{tid}", safe="")})
+            pending.append({"uri": t["uri"], "name": t.get("name", ""), "artists": t.get("artists", []), **lookup(t, tid)})
         out = write_json(pending, a.out, spotify.WORK / "keybpm_pending.json")
         print(f"조회 필요 {len(pending)}곡 (캐시 {len(tracks) - len(pending)}곡) → {out.resolve()}")
         return

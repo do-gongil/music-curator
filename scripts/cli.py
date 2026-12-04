@@ -1,7 +1,8 @@
 """music-curator command.
 
-    music-curator setup      guided setup: Spotify keys -> login -> register the MCP server in your AI app
+    music-curator setup      guided setup: pick Spotify / YouTube Music -> keys -> login -> register the MCP server
     music-curator serve      run the MCP server (stdio); AI apps start this themselves
+    music-curator yt <cmd>   same as scripts/ytmusic.py (YouTube Music)
     music-curator <other>    same as scripts/spotify.py (login, doctor, playlists, search, ...)
 """
 import json
@@ -13,12 +14,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import spotify  # noqa: E402
+import ytmusic  # noqa: E402
 
 SERVER = "music-curator"
 REPO = "git+https://github.com/do-gongil/music-curator"
 LAUNCH = {"command": "uvx", "args": ["--from", REPO, "music-curator", "serve"]}
 RUN = f"uvx --from {REPO} music-curator"  # works without installing anything
 spotify.CLI = RUN
+ytmusic.CLI = f"{RUN} yt"
 
 
 def client_configs():
@@ -53,13 +56,36 @@ def register(path, entry=LAUNCH):
     print(f"  등록: {path}")
 
 
+PLATFORM_CHOICES = {"1": ("spotify",), "2": ("ytmusic",), "3": ("spotify", "ytmusic")}
+
+
+def pick_platforms(argv):
+    """--platform spotify|ytmusic|both, else ask (Spotify when not a terminal)."""
+    if "--platform" in argv:
+        i = argv.index("--platform")
+        value = argv[i + 1] if i + 1 < len(argv) else ""
+        rest = argv[:i] + argv[i + 2:]
+        if value not in ("spotify", "ytmusic", "both"):
+            spotify.die("--platform은 spotify, ytmusic, both 중 하나입니다.")
+        return (("spotify", "ytmusic") if value == "both" else (value,)), rest
+    if not sys.stdin.isatty():
+        return ("spotify",), argv
+    print("어떤 서비스를 쓸까요?\n  1) Spotify\n  2) YouTube Music\n  3) 둘 다")
+    return PLATFORM_CHOICES.get(input("> [1] ").strip() or "1", ("spotify",)), argv
+
+
 def setup(argv):
-    try:  # keys -> config.json, then doctor (fails until logged in; that's expected here)
-        spotify.main(["setup", *argv])
-    except SystemExit:
-        pass
-    if not spotify.TOKEN_FILE.exists():
-        spotify.login()
+    platforms, argv = pick_platforms(argv)
+    for name in platforms:
+        mod = spotify if name == "spotify" else ytmusic
+        print(f"\n== {'Spotify' if name == 'spotify' else 'YouTube Music'} ==")
+        try:  # keys -> config.json, then doctor (fails until logged in; that's expected here)
+            mod.main(["setup", *(argv if name == "spotify" else [])])
+        except SystemExit:
+            pass
+        if not mod.TOKEN_FILE.exists():
+            mod.login()
+    spotify.save_config({"PLATFORM": platforms[0]})
     print("\n어느 앱에서 쓸까요? (여러 개면 쉼표로: 1,2)")
     apps = list(client_configs().items())
     for i, (app, path) in enumerate(apps, 1):
@@ -72,11 +98,12 @@ def setup(argv):
         elif p.isdigit() and 1 <= int(p) <= len(apps):
             register(apps[int(p) - 1][1])
     print()
-    try:
-        spotify.cmd_doctor(None)
-        print("앱을 완전히 종료했다가 다시 열면 music-curator 도구가 보입니다.")
-    except SystemExit:
-        pass
+    for name in platforms:
+        try:
+            (spotify if name == "spotify" else ytmusic).cmd_doctor(None)
+        except SystemExit:
+            pass
+    print("앱을 완전히 종료했다가 다시 열면 music-curator 도구가 보입니다.")
 
 
 def main(argv=None):
@@ -89,6 +116,8 @@ def main(argv=None):
             if hasattr(s, "reconfigure"):
                 s.reconfigure(encoding="utf-8")
         setup(argv[1:])
+    elif argv[:1] == ["yt"]:
+        ytmusic.main(argv[1:])
     else:
         spotify.main(argv)
 

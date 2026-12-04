@@ -3,12 +3,13 @@
 ![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
 ![Spotify](https://img.shields.io/badge/Spotify%20Web%20API-1DB954?style=flat-square&logo=spotify&logoColor=white)
 ![Claude Code](https://img.shields.io/badge/Claude%20Code-Plugin-D97757?style=flat-square&logo=claude&logoColor=white)
+![YouTube](https://img.shields.io/badge/YouTube%20Data%20API-FF0000?style=flat-square&logo=youtube&logoColor=white)
 ![Last.fm](https://img.shields.io/badge/Last.fm-tags-D51007?style=flat-square)
 
 [English](README.en.md) · 한국어 · **[튜토리얼](TUTORIAL.md)**
 
 나에게 맞는 플레이리스트를 만들어주는 Plugin.
-Claude Code 스킬이 의존성 없는 Python CLI(`scripts/spotify.py`)로 Spotify Web API(PKCE 로그인)를 호출하고, 장르 태그는 Last.fm에서 가져와 곡을 묶거나 추천 곡을 검증한 뒤 플레이리스트를 만듭니다.
+Claude Code 스킬이 의존성 없는 Python CLI(`scripts/spotify.py`, `scripts/ytmusic.py`)로 Spotify Web API 또는 YouTube Data API를 호출하고, 장르 태그는 Last.fm에서 가져와 곡을 묶거나 추천 곡을 검증한 뒤 플레이리스트를 만듭니다.
 
 | 스킬 | 하는 일 | 예시 프롬프트 |
 |---|---|---|
@@ -69,6 +70,7 @@ music-curator/
 │   ├── mcp_server.py              MCP 도구 (기존 스크립트를 감쌈)
 │   ├── mcp_prompts.py             MCP 프롬프트 (스킬을 MCP 도구 기준으로 옮김)
 │   ├── spotify.py                 의존성 없는 Web API CLI (PKCE 로그인, items/search/create/add/replace/backup/doctor)
+│   ├── ytmusic.py                 같은 명령의 YouTube Music 판 (공식 Data API, 브라우저/Spotify 경유 검색, 할당량 안내)
 │   ├── tags.py                    아티스트 → 장르 태그 (Last.fm, 없으면 Spotify genres), tags_cache.json 캐시
 │   ├── keybpm.py                  BPM·Key·Camelot 조회 결과 검증 + keybpm_cache.json 캐시, Camelot 변환
 │   └── group.py                   태그 → 메인 장르 매핑, 그룹핑, 유사도 순 정렬 (--keybpm 시 Camelot·BPM 반영, EXACT/SUBSTR 표 수정 가능)
@@ -76,6 +78,7 @@ music-curator/
 │   ├── test_group.py              group.py 단위 테스트
 │   ├── test_keybpm.py             keybpm.py 단위 테스트
 │   ├── test_mcp.py                MCP 서버·설정 등록 테스트
+│   ├── test_ytmusic.py            ytmusic.py 오프라인 테스트
 │   └── test_spotify_offline.py    spotify.py 오프라인 테스트
 ├── README.en.md, TUTORIAL.md, TUTORIAL.en.md   영문 README · 튜토리얼
 ├── pyproject.toml                 uvx/pip 패키지 정의 (music-curator)
@@ -85,7 +88,7 @@ music-curator/
 
 ## 요구사항
 - Python 3.7+ (`python` or `python3`)
-- Spotify **Premium** 계정 (2026-02 이후 Dev Mode 정책)
+- Spotify **Premium** 계정 (2026-02 이후 Dev Mode 정책), 또는 YouTube Music용 Google 계정 + Google Cloud 프로젝트(무료)
 - Claude Code
 
 ## 설정 (1회)
@@ -114,6 +117,40 @@ music-curator/
    ```
 4. 로그인: `python scripts/spotify.py login` (브라우저 승인). refresh token은 최초 승인 후 6개월에 만료되므로 그때 다시 로그인.
 
+## YouTube Music
+
+Spotify와 같은 기능(생성·추가·분석·믹스·재정렬·BPM/Key)을 YouTube Music에서도 쓴다. 쓰기와 읽기는 공식 **YouTube Data API v3**만 쓰고,
+비공식 API·쿠키·music.youtube.com 내부 호출은 쓰지 않는다. 곡 uri는 `ytmusic:track:<videoId>`.
+
+**설정**: `music-curator setup`(또는 플러그인에서 "유튜브 뮤직 연결해줘")에서 YouTube Music을 고르면 아래 단계를 안내한다.
+1. https://console.cloud.google.com 에서 프로젝트 만들기 → API 라이브러리에서 **YouTube Data API v3** 사용 설정
+2. Google 인증 플랫폼(OAuth 동의 화면): 대상 **외부**, **테스트 사용자**에 본인 Google 계정 추가
+3. 클라이언트 만들기 → 유형 **데스크톱 앱** → Client ID와 Client secret을 setup에 입력(secret은 입력이 숨겨짐)
+4. 브라우저 로그인. 앱이 '테스트' 상태면 Google 정책상 **7일마다 로그인이 만료**되며, 그때 `login`만 다시 하면 된다
+
+**곡 검색 경로** (찾은 결과는 개인 캐시 `yt_cache.json`에 쌓여 같은 곡은 다시 찾지 않는다)
+
+| 경로 | 언제 | 동작 | 할당량 |
+|---|---|---|---|
+| 브라우저 (기본) | 항상 | 서버가 youtube.com 공개 검색 주소를 준다 → AI 앱의 브라우저 도구가 열어 "아티스트 - Topic" 영상 ID를 고른다 → 서버가 `videos.list`로 제목·채널을 확인해 일치도 계산 | 50곡당 1 |
+| Spotify 경유 | Spotify도 설정된 경우 | Spotify 검색으로 실존 확인(무료) → 일치도 0.8 이상만 YouTube `search.list` | 곡당 100 |
+| 캐시 | 찾은 적 있는 곡 | 바로 사용 | 0 |
+
+**할당량** (프로젝트당 하루 10,000, 태평양 시간 자정 = 한국 오후 4시(겨울 5시) 초기화)
+
+| 작업 | 비용 | 예 |
+|---|---|---|
+| 플레이리스트 생성 | 50 | |
+| 곡 추가 | 곡당 50 | 25곡 플레이리스트 생성 ≈ 1,300 → 하루 약 7개 |
+| 재정렬 | 옮긴 곡당 50 | 이미 순서가 맞는 곡은 건드리지 않음 |
+| 읽기 | 50곡당 1 | |
+
+쓰기 전에 예상 할당량을 출력하고, 도중에 소진되면 몇 곡까지 처리했는지와 이어서 실행할 명령을 알려준다.
+YouTube 재정렬은 '추가한 날짜'를 유지한다(Spotify는 초기화). 곡 구성 변경(`--allow-change`)은 지원하지 않는다.
+재정렬은 플레이리스트 정렬이 '수동'일 때만 된다. '좋아요'는 음악 카테고리로 표시된 좋아요 영상만 읽는다.
+
+기본 플랫폼 확인·변경: `python scripts/ytmusic.py platform [spotify|ytmusic]`. MCP 도구는 `platform` 인자로 고를 수도 있다.
+
 ## Claude Code 밖에서 쓰기 (Claude Desktop · Cursor 등 MCP 앱)
 
 플러그인 대신 MCP 서버로도 쓸 수 있다. [uv](https://docs.astral.sh/uv/getting-started/installation/)만 있으면 된다.
@@ -121,11 +158,12 @@ music-curator/
 ```
 uvx --from git+https://github.com/do-gongil/music-curator music-curator setup
 ```
-설정 마법사가 Spotify 앱 만들기 안내 → 키 저장(`~/.music-curator/config.json`) → 브라우저 로그인 →
+설정 마법사가 서비스 선택(Spotify / YouTube Music / 둘 다) → 앱 만들기 안내 → 키 저장(`~/.music-curator/config.json`) → 브라우저 로그인 →
 쓸 앱(Claude Desktop, Cursor) 설정 파일에 서버 등록(기존 파일은 백업)까지 진행한다. 앱을 재시작하면 도구가 보인다.
 Claude Code에는 `claude mcp add music-curator -- uvx --from git+https://github.com/do-gongil/music-curator music-curator serve`.
 
-- 도구: `doctor`, `login`, `list_playlists`, `get_tracks`, `search_tracks`, `create_playlist`, `add_tracks`, `reorder_playlist`, `analyze_playlist`, `set_artist_genres`, `keybpm_pending`, `keybpm_save`, `get_keybpm`
+- 도구: `doctor`, `login`, `list_playlists`, `get_tracks`, `search_tracks`, `create_playlist`, `add_tracks`, `reorder_playlist`, `analyze_playlist`, `set_artist_genres`, `keybpm_pending`, `keybpm_save`, `get_keybpm`, `yt_search_pending`, `yt_search_save`
+  (대부분 `platform`: `spotify` | `ytmusic` 인자를 받는다. 생략하면 setup에서 고른 서비스)
 - 프롬프트(스킬과 같은 작업 순서): `from_prompt`, `extend`, `mix`, `curate`, `report`, `keybpm`, `setup`. 앱의 프롬프트 메뉴(Claude Desktop은 `+` → music-curator)에서 고른다.
 - BPM·Key 조회: 서버가 조회할 주소를 주면 앱의 브라우저 도구가 페이지를 열어 읽고, 결과를 서버가 검증해 캐시한다.
 - MCP 앱은 셸 환경변수를 넘겨주지 않으므로 키는 `setup`으로 config.json에 저장한다.
@@ -141,9 +179,10 @@ Claude Code에서:
 개발 중에는 저장소를 클론해서 `claude --plugin-dir <클론 경로>`.
 
 ## 데이터와 보안
-- 데이터 위치: `~/.music-curator/` (`config.json`, `token.json`, `tags_cache.json`, `keybpm_cache.json`, `work/`, `backups/`). `SPOTIFY_CURATOR_HOME`으로 변경 가능
-- `config.json`(키)과 `token.json`은 **평문**으로 저장된다 (POSIX에선 0600). 공유 폴더에 두지 말 것
-- 로그아웃: `token.json` 삭제 후 Spotify 계정 설정 → Apps에서 앱 접근 해제
+- 데이터 위치: `~/.music-curator/` (`config.json`, `token.json`, `yt_token.json`, `tags_cache.json`, `keybpm_cache.json`, `yt_cache.json`, `work/`, `backups/`). `SPOTIFY_CURATOR_HOME`으로 변경 가능
+- `config.json`(키, YouTube Client secret 포함)과 `token.json`·`yt_token.json`은 **평문**으로 저장된다 (POSIX에선 0600). 공유 폴더에 두지 말 것
+- 로그아웃: `token.json` 삭제 후 Spotify 계정 설정 → Apps에서 앱 접근 해제. YouTube는 `yt_token.json` 삭제 후 Google 계정 → 보안 → 서드파티 앱 연결 해제
+- YouTube 곡 검색 캐시는 내 PC에만 쌓이며 어디에도 공유하지 않는다
 - 새로 만드는 플레이리스트는 비공개. 삭제 기능은 없음. 재정렬 전에는 자동 백업
 
 ## 제약 (Spotify Web API, 신규 Dev Mode 앱)
