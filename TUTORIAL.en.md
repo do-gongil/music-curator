@@ -32,7 +32,9 @@ Claude walks you through it with the `setup` skill. The only manual part is gett
 
 > The Client ID is not a secret. No client secret is needed.
 
-### 2-2. Get a Last.fm API key (you)
+### 2-2. (Optional) Get a Last.fm API key
+Since December 2026 the Last.fm API is for Pro subscribers only. Without Pro, skip this step; genres come from the Deezer public API.
+
 1. https://www.last.fm/api/account/create (Last.fm account required)
 2. Enter just an application name and submit → copy the **API key**
 3. This key is a secret; pasting it in chat keeps it in the conversation log. To avoid that, run this yourself in the Claude Code prompt:
@@ -75,7 +77,7 @@ Say "check music-curator" and Claude runs `doctor` to find the cause.
 | `INVALID_CLIENT: Invalid redirect URI` | The Dashboard Redirect URI must exactly match `http://127.0.0.1:8888/callback` (`localhost` not allowed) |
 | Login port in use | Add another port (e.g. 8899) as a Redirect URI, then `setup --port 8899` |
 | Token expired | 6 months after first approval. Run `spotify.py login` again |
-| Wrong genre grouping | Last.fm tag issue. Say e.g. "set Crush to k-rnb" to override |
+| Wrong genre grouping | Genre data (Deezer/Last.fm) issue. Say e.g. "set Crush to k-rnb" to override |
 | Followed playlists can't be read | Spotify API limit. Only playlists you own or collaborate on |
 
 ## 5. Log out / uninstall

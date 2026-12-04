@@ -23,6 +23,12 @@ EXACT = {
     "lofi": "lo-fi",
     "lo-fi": "lo-fi",
     "city pop": "j-pop",
+    # Deezer album genres / YouTube topics that no keyword below catches
+    "alternative": "indie",
+    "independent": "indie",
+    "rhythm and blues": "rnb",
+    "dance": "electronic",
+    "films/games": "soundtrack",
 }
 # Macro names are used as `--key groups.<macro>` on the shell: keep them free of & . and spaces.
 SUBSTR = [

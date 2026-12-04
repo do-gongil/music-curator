@@ -150,7 +150,7 @@ def _post_token(form):
     req = urllib.request.Request(TOKEN_URL, data=urllib.parse.urlencode(form).encode(),
                                  headers={"Content-Type": "application/x-www-form-urlencoded"})
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with spotify.urlopen(req) as r:
             tok = json.load(r)
     except urllib.error.HTTPError as e:
         body = e.read().decode(errors="replace")
@@ -217,7 +217,7 @@ def api(method, path, params=None, body=None, _retry=True):
     req = urllib.request.Request(url, data=data, method=method, headers={
         "Authorization": f"Bearer {access_token()}", "Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with spotify.urlopen(req) as r:
             raw = r.read()
             return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as e:
@@ -535,13 +535,13 @@ def cmd_setup(a):
     print("4) 클라이언트 → 클라이언트 만들기 → 유형 '데스크톱 앱' → Client ID와 Client secret 복사")
     if a.open:
         webbrowser.open("https://console.cloud.google.com/apis/library/youtube.googleapis.com")
-    print("5) 장르 분석용 Last.fm API key: https://www.last.fm/api/account/create (YouTube에는 장르 정보가 없어 필요)")
+    print("5) (선택) Last.fm API key: Last.fm Pro 구독자만. 없으면 장르는 Deezer와 YouTube 주제 정보로 조회합니다.")
     cid, secret, key = a.client_id, a.client_secret, a.lastfm_key
     if not (cid or secret or key) and sys.stdin.isatty():
         cid = input(f"Client ID [{spotify.setting('YT_CLIENT_ID') or '없음'}]: ").strip()
         secret = getpass.getpass("Client secret (입력 숨김, 엔터=유지): ").strip()
         if not spotify.setting("LASTFM_API_KEY"):
-            key = getpass.getpass("Last.fm API key (입력 숨김, 엔터=건너뛰기): ").strip()
+            key = getpass.getpass("Last.fm API key (선택·Pro 전용, 입력 숨김, 엔터=건너뛰기): ").strip()
     if cid and not valid_client_id(cid):
         die("Client ID 형식이 아닙니다 (….apps.googleusercontent.com). 클라이언트 화면에서 복사하세요.")
     spotify.save_config({"YT_CLIENT_ID": cid, "YT_CLIENT_SECRET": secret, "LASTFM_API_KEY": key})

@@ -96,7 +96,7 @@ def register(mcp):
    `uvx --from git+https://github.com/do-gongil/music-curator music-curator setup` and pick the service.
    Spotify: Dashboard > Create app > Web API, Redirect URI http://127.0.0.1:8888/callback, add their account in User Management.
    YouTube Music: Google Cloud project > enable YouTube Data API v3 > OAuth consent screen (External, add themselves as
-   test user) > Clients > Desktop app; setup prints these steps. Last.fm key from https://www.last.fm/api/account/create.
+   test user) > Clients > Desktop app; setup prints these steps. Last.fm key is optional (Pro only since Dec 2026); genres come from Deezer without it.
    Never ask for or repeat key values in chat.
 3. Login FAIL: `login` (the user approves in the browser, up to 5 minutes).
 4. `doctor` again. Spotify 403 = User Management / Premium. YouTube login expired = the Google app is in testing

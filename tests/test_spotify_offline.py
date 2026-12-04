@@ -1,5 +1,6 @@
 import json
 import sys
+import urllib.parse
 from pathlib import Path
 
 import pytest
@@ -219,3 +220,53 @@ def test_default_home_keeps_pre_rename_folder(tmp_path, monkeypatch):
     assert spotify.default_home(tmp_path) == tmp_path / ".music-curator"  # new wins once it exists
     monkeypatch.setenv("MUSIC_CURATOR_HOME", str(tmp_path / "x"))
     assert spotify.default_home(tmp_path) == tmp_path / "x"
+
+
+def test_deezer_tags_counts_album_genres_and_skips_ambiguous_names(monkeypatch):
+    genres = {"data": [{"id": 0, "name": "All"}, {"id": 165, "name": "R&B"}, {"id": 132, "name": "Pop"},
+                       {"id": 16, "name": "Asian Music"}]}
+    artists = {"Heize": [{"id": 1, "name": "HEIZE", "nb_fan": 38982}, {"id": 9, "name": "Heizer", "nb_fan": 5}],
+               "DORI": [{"id": 2, "name": "dori", "nb_fan": 123}, {"id": 3, "name": "dori", "nb_fan": 34}]}
+    albums = {1: [{"genre_id": 16}, {"genre_id": 165}, {"genre_id": 132}, {"genre_id": 165}, {"genre_id": 777}]}
+
+    def fake(url):
+        if url.endswith("/genre"):
+            return genres
+        if "/search/artist?" in url:
+            return {"data": artists.get(urllib.parse.parse_qs(url.split("?", 1)[1])["q"][0], [])}
+        return {"data": albums[int(url.split("/artist/")[1].split("/")[0])]}
+    monkeypatch.setattr(tagmod, "_get_json", fake)
+    monkeypatch.setattr(tagmod, "_GENRES", {})
+    assert tagmod.deezer_tags("Heize") == ["r&b", "pop"]  # most common first; region label and unknown id dropped
+    assert tagmod.deezer_tags("DORI") == []  # two "dori"s, neither dominant: leave it to the AI
+    assert tagmod.deezer_tags("Nobody") == []
+
+
+def test_topic_tags_and_macro_mapping():
+    import group
+    tags = tagmod.topic_tags(["https://en.wikipedia.org/wiki/Pop_music", "https://en.wikipedia.org/wiki/Music",
+                              "https://en.wikipedia.org/wiki/Music_of_Asia", "https://en.wikipedia.org/wiki/Rhythm_and_blues"])
+    assert tags == ["rhythm and blues", "pop"]  # pop last: it is on almost every song
+    assert group.macro_of(tags) == "rnb"
+    assert group.macro_of(["alternative"]) == "indie" and group.macro_of(["rap/hip hop"]) == "hip-hop"
+
+
+def test_tags_falls_back_lastfm_to_deezer_to_youtube(tmp_path, monkeypatch):
+    monkeypatch.setattr(tagmod, "CACHE", tmp_path / "tags_cache.json")
+    monkeypatch.setattr(spotify, "WORK", tmp_path)
+    monkeypatch.setattr(spotify, "setting", lambda k, d=None: "key" if k == "LASTFM_API_KEY" else d)
+    monkeypatch.setattr(tagmod.time, "sleep", lambda s: None)
+    lastfm_calls = []
+    monkeypatch.setattr(tagmod, "lastfm_tags", lambda a, k: lastfm_calls.append(a))  # None = unusable key (Pro)
+    monkeypatch.setattr(tagmod, "deezer_tags", lambda a: ["r&b"] if a == "Bronze" else [])
+    monkeypatch.setattr(tagmod, "youtube_tags", lambda ids: {"vid00000001": ["hip hop"]})
+    tracks = [{"uri": "spotify:track:x", "name": "Time Slip", "artists": ["Bronze"]},
+              {"uri": "ytmusic:track:vid00000001", "name": "곡", "artists": ["한글가수"]},
+              {"uri": "ytmusic:track:vid00000002", "name": "Song", "artists": ["Nobody"]}]
+    (tmp_path / "t.json").write_text(json.dumps(tracks, ensure_ascii=False), encoding="utf-8")
+    tagmod.main([str(tmp_path / "t.json"), "--out", str(tmp_path / "tags.json")])
+    assert lastfm_calls == ["Bronze"]  # key dropped after the first refusal
+    out = json.loads((tmp_path / "tags.json").read_text(encoding="utf-8"))
+    assert out == {"bronze": ["r&b"], "한글가수": ["hip hop"], "nobody": []}
+    cache = json.loads((tmp_path / "tags_cache.json").read_text(encoding="utf-8"))
+    assert cache["bronze"]["source"] == "deezer" and cache["한글가수"]["source"] == "youtube"

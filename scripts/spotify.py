@@ -170,11 +170,26 @@ def parse_query(line):
 
 # ---------- auth ----------
 
+def urlopen(req, timeout=15, tries=3):
+    """urlopen that retries when the connection itself fails (some networks drop a share of TCP connects).
+    URLError comes from connect/send, before the server sees the request, so a retry can't run it twice;
+    HTTPError and read timeouts are not retried."""
+    for i in range(tries):
+        try:
+            return urllib.request.urlopen(req, timeout=timeout)
+        except urllib.error.HTTPError:
+            raise
+        except urllib.error.URLError:
+            if i == tries - 1:
+                raise
+            time.sleep(1)
+
+
 def _post_token(form):
     req = urllib.request.Request(TOKEN_URL, data=urllib.parse.urlencode(form).encode(),
                                  headers={"Content-Type": "application/x-www-form-urlencoded"})
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with urlopen(req) as r:
             tok = json.load(r)
     except urllib.error.HTTPError as e:
         body = e.read().decode(errors="replace")
@@ -282,7 +297,7 @@ def api(method, path, params=None, body=None, _retry=True):
     req = urllib.request.Request(url, data=data, method=method, headers={
         "Authorization": f"Bearer {access_token()}", "Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with urlopen(req) as r:
             raw = r.read()
             return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as e:
@@ -493,14 +508,14 @@ def cmd_setup(a):
     print("1) https://developer.spotify.com/dashboard → Create app (API: Web API)")
     print(f"   Redirect URI: {REDIRECT_URI}")
     print("   Settings → User Management 에 본인 Spotify 계정 이메일 등록")
-    print("2) https://www.last.fm/api/account/create → API key 발급")
+    print("2) (선택) Last.fm API key: Last.fm Pro 구독자만. 없으면 장르는 Deezer로 조회합니다.")
     if a.open:
         webbrowser.open("https://developer.spotify.com/dashboard")
     cid, key = a.client_id, a.lastfm_key
     # ponytail: prompt only when no flags given (Claude passes flags; Windows NUL looks like a tty)
     if not (cid or key or a.port) and sys.stdin.isatty():
         cid = cid or input(f"Spotify Client ID [{setting('SPOTIFY_CLIENT_ID') or '없음'}]: ").strip()
-        key = key or getpass.getpass("Last.fm API key (입력 숨김, 엔터=유지): ").strip()
+        key = key or getpass.getpass("Last.fm API key (선택·Pro 전용, 입력 숨김, 엔터=유지): ").strip()
     if cid and not valid_client_id(cid):
         die("Client ID 형식이 아닙니다 (32자리 16진수). Dashboard → 앱 → Settings에서 복사하세요.")
     save_config({"SPOTIFY_CLIENT_ID": cid, "LASTFM_API_KEY": key, "SPOTIFY_REDIRECT_PORT": a.port})
@@ -509,17 +524,27 @@ def cmd_setup(a):
 
 
 def lastfm_check():
-    """(passed, label, fix) for the Last.fm key; shared by both platforms' doctor."""
+    """(passed, label, fix) for the optional Last.fm key; shared by both platforms' doctor.
+    Genres come from Deezer without it, so only a key that is set but broken (not Pro) is reported."""
     key = setting("LASTFM_API_KEY")
     if not key:
-        return False, "Last.fm API key (없으면 장르 정확도가 낮음)", f"{CLI} setup"
+        return True, "Last.fm API key 없음 (선택 사항, 장르는 Deezer로 조회)", ""
     try:
         q = urllib.parse.urlencode({"method": "artist.gettoptags", "artist": "Radiohead", "api_key": key, "format": "json"})
-        with urllib.request.urlopen("https://ws.audioscrobbler.com/2.0/?" + q, timeout=20) as r:
-            return "error" not in json.load(r), "Last.fm API key", "키를 다시 확인하고 setup 재실행"
+        with urlopen("https://ws.audioscrobbler.com/2.0/?" + q, timeout=20) as r:
+            err = json.load(r)
+    except urllib.error.HTTPError as e:
+        try:
+            err = json.loads(e.read())
+        except json.JSONDecodeError:
+            err = {"error": e.code}
     except (urllib.error.URLError, json.JSONDecodeError) as e:
-        return (getattr(e, "code", 0) != 403, f"Last.fm API key ({getattr(e, 'code', '') or type(e).__name__})",
-                "키를 다시 확인하고 setup 재실행")
+        return True, f"Last.fm API key (확인 불가: {type(e).__name__})", ""
+    if "error" not in err:
+        return True, "Last.fm API key", ""
+    if err["error"] == 33:  # Pro Required: nothing the user can fix with a new key
+        return True, "Last.fm API key: Pro 구독이 없어 쓸 수 없음 (선택 사항, 장르는 Deezer로 조회)", ""
+    return False, f"Last.fm API key (error {err['error']})", "키를 다시 확인하거나 LASTFM_API_KEY를 지우세요 (선택 사항)"
 
 
 def cmd_doctor(a):
@@ -553,10 +578,6 @@ def cmd_doctor(a):
     print("준비 완료" if ok else "위 [FAIL] 항목을 해결하세요")
     if not ok:
         raise SystemExit(1)
-
-
-def artist_genres(artist_id):
-    return api("GET", f"/artists/{artist_id}").get("genres", [])
 
 
 def main(argv=None):

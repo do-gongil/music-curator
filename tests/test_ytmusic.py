@@ -261,3 +261,26 @@ def test_oauth_callback_ignores_wrong_state_and_returns_code(monkeypatch):
     monkeypatch.setattr(spotify.webbrowser, "open", browser)
     result, port = spotify.oauth_callback(make_url, 0, "Test")
     assert result["code"] == "C0DE" and port == seen["port"] > 0
+
+
+def test_urlopen_retries_connect_failures_only(monkeypatch):
+    import urllib.error
+    calls = []
+
+    def flaky(req, timeout):
+        calls.append(1)
+        if len(calls) < 3:
+            raise urllib.error.URLError(TimeoutError("timed out"))
+        return "ok"
+    monkeypatch.setattr(spotify.urllib.request, "urlopen", flaky)
+    monkeypatch.setattr(spotify.time, "sleep", lambda s: None)
+    assert spotify.urlopen("req") == "ok" and len(calls) == 3
+
+    def http_error(req, timeout):
+        calls.append(1)
+        raise urllib.error.HTTPError("u", 400, "bad", {}, None)
+    calls.clear()
+    monkeypatch.setattr(spotify.urllib.request, "urlopen", http_error)
+    with pytest.raises(urllib.error.HTTPError):
+        spotify.urlopen("req")
+    assert len(calls) == 1

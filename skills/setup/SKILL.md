@@ -12,7 +12,7 @@ description: music-curator 최초 설정과 문제 진단. Spotify Client ID·Yo
    - https://developer.spotify.com/dashboard → Create app → API: Web API, Redirect URI `http://127.0.0.1:8888/callback`
    - Settings → User Management에 본인 Spotify 이메일 등록, Premium 계정 필요
    - Settings의 Client ID(32자리)를 채팅에 붙여 달라고 요청. 원하면 `python "<S>/spotify.py" setup --open`으로 Dashboard를 열어준다.
-3. `Last.fm API key`가 FAIL이면 https://www.last.fm/api/account/create 에서 발급 안내.
+3. `Last.fm API key`는 선택 사항이다(2026년 12월부터 Pro 구독 필요, 없으면 장르는 Deezer로 조회). FAIL이면 키가 잘못된 것이니 다시 확인하거나 `LASTFM_API_KEY`를 지우게 안내.
    이 키는 비밀값이다: 채팅에 붙이면 대화 기록에 남는다고 알리고, 원하면 사용자가 직접 터미널에서
    `! python "<S>/spotify.py" setup` (대화형, 키 입력 숨김)을 실행하게 한다.
 4. 받은 값으로 `python "<S>/spotify.py" setup --client-id <id> [--lastfm-key <key>]` 실행. 포트 FAIL이면 다른 포트를 Dashboard에 등록하게 하고 `--port <번호>` 추가.

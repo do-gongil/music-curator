@@ -42,7 +42,7 @@ Manual steps below. Instead of env vars you can run `python scripts/spotify.py s
      If port 8888 is taken (e.g. Jupyter), register another port and set `SPOTIFY_REDIRECT_PORT` to match
    - Add your Spotify account email under the app's **User Management** (otherwise you get 403)
    - Set the Client ID as env var `SPOTIFY_CLIENT_ID` (PKCE flow, no client secret needed)
-2. **Last.fm API key** (for genre tags, free): https://www.last.fm/api/account/create → `LASTFM_API_KEY`
+2. (Optional) **Last.fm API key**: since December 2026 the Last.fm API requires the key owner to have Pro. Without it, genres come from the Deezer public API (no key). Pro subscribers only: https://www.last.fm/api/account/create → `LASTFM_API_KEY`
 3. **Restart your terminal / Claude Code** after setting env vars.
 
    Windows (PowerShell):
@@ -129,7 +129,7 @@ For development: clone the repo and run `claude --plugin-dir <clone path>`.
 - `scripts/cli.py`, `scripts/mcp_server.py`, `scripts/mcp_prompts.py` — `music-curator` command (setup wizard, `serve` = MCP server wrapping the scripts below; prompts mirror the skills)
 - `scripts/spotify.py` — dependency-free Web API CLI (`python scripts/spotify.py -h`)
 - `scripts/ytmusic.py` — the same commands for YouTube Music (official Data API, browser / via-Spotify search, quota estimates)
-- `scripts/tags.py` — artist → genre tags (Last.fm, falling back to Spotify genres), cached in `~/.music-curator/tags_cache.json`
+- `scripts/tags.py` — artist → genre tags (Last.fm Pro key → Deezer → YouTube topics), cached in `~/.music-curator/tags_cache.json`
 - `scripts/keybpm.py` — BPM/key/Camelot cache (`keybpm_cache.json`), pending lookup list, Camelot conversion. It never fetches the site; it validates and stores browser lookups
 - `scripts/group.py` — tag → main genre mapping, grouping, similarity ordering. Fix wrong mappings in the `EXACT`/`SUBSTR` tables
 
@@ -137,7 +137,7 @@ For development: clone the repo and run `claude --plugin-dir <clone path>`.
 - Refer to playlists by name
 - Only playlists you **own or collaborate on** can be read (not followed or Spotify-generated ones)
 - audio-features / recommendations / related-artists are unavailable → similarity is genre-tag based; recommendations come from Claude + search verification. BPM/key come from `track-keybpm` via the public Which Key & BPM (Songstats) search page (60 lookups/hour per IP)
-- Spotify Dev Mode does not return artist genres → relies on Last.fm tags. Different artists can share a name (e.g. Dori, used by both a male and a female singer-songwriter).
+- The Spotify API no longer returns artist genres → genres come from Deezer: the artist is found by name and its album genres are counted (first run ~3–4 min for 200 artists, cached after). Genres are coarse (R&B, Rap/Hip Hop, ...); same-name artists (e.g. Dori) are left empty unless one has far more fans. The AI fills empty or wrong ones with `set_artist_genres`.
 - Dev Mode: personal, non-commercial use, max 5 users per app
 - Playlist deletion isn't supported (endpoint changed 2026-02) → delete in the Spotify app
 - `replace` (reorder) resets each track's "date added". Playlists containing local files/episodes are refused

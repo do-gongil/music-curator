@@ -1,4 +1,8 @@
-"""Artist -> genre tags for the primary artist of each track (Last.fm, fallback Spotify genres).
+"""Artist -> genre tags for the primary artist of each track.
+
+Sources, first hit wins: Last.fm (only if LASTFM_API_KEY works; Pro required since Dec 2026) ->
+Deezer public API (no key, most common album genres of the artist) -> YouTube topicDetails (YouTube tracks)
+-> nothing (the AI fills `unclassified` artists with --set).
 
 Usage:
     python tags.py <tracks.json> [--out tags.json]
@@ -6,7 +10,9 @@ Usage:
 Cache: ~/.music-curator/tags_cache.json (manual overrides win and are never refetched).
 """
 import argparse
+import difflib
 import json
+from collections import Counter
 import os
 import sys
 import time
@@ -20,6 +26,9 @@ import spotify  # noqa: E402
 
 CACHE = spotify.HOME / "tags_cache.json"
 LASTFM = "https://ws.audioscrobbler.com/2.0/"
+DEEZER = "https://api.deezer.com"
+YT_PREFIX = "ytmusic:track:"
+REGION_ONLY = {"Asian Music", "African Music", "Brazilian Music", "Indian Music"}  # region, not a style
 JUNK = {"seen live", "favorites", "favourites", "favorite", "favourite", "love", "awesome",
         "beautiful", "albums i own", "under 2000 listeners", "spotify", "my favorite", "cool"}
 MIN_COUNT = 10
@@ -38,21 +47,87 @@ def clean_tags(raw, artist=""):
 
 
 def lastfm_tags(artist, key):
+    """Last.fm top tags, [] when none, None when the key can't be used (invalid, suspended, or
+    error 33: since Dec 2026 Last.fm requires the key owner to have Pro)."""
     url = LASTFM + "?" + urllib.parse.urlencode({
         "method": "artist.gettoptags", "artist": artist, "api_key": key,
         "format": "json", "autocorrect": 1})
     try:
-        with urllib.request.urlopen(url, timeout=20) as r:
+        with spotify.urlopen(url, timeout=20) as r:
             data = json.load(r)
+    except urllib.error.HTTPError as e:  # Last.fm puts the error JSON in 4xx bodies too
+        try:
+            data = json.load(e)
+        except (json.JSONDecodeError, ValueError):
+            data = {"error": e.code, "message": ""}
     except (urllib.error.URLError, json.JSONDecodeError, TimeoutError) as e:
         # never print the URL: it contains the api key
-        print(f"WARN: Last.fm 조회 실패 ({artist}): {getattr(e, 'code', '') or type(e).__name__}", file=sys.stderr)
+        print(f"WARN: Last.fm 조회 실패 ({artist}): {type(e).__name__}", file=sys.stderr)
         return []
-    if "error" in data:  # e.g. invalid key (10) or artist not found (6)
-        if data["error"] == 10:
-            print("ERROR: LASTFM_API_KEY가 유효하지 않습니다.", file=sys.stderr)
+    if "error" in data:  # 6 = artist not found
+        if data["error"] in (10, 26, 33, 403):
+            print(f"WARN: Last.fm 키를 쓸 수 없습니다 ({data['error']} {data.get('message', '')[:60]}) "
+                  "— 이번 실행은 Deezer로 조회합니다.", file=sys.stderr)
+            return None
         return []
     return clean_tags(data.get("toptags", {}).get("tag", []), artist)
+
+
+def _get_json(url):
+    with spotify.urlopen(urllib.request.Request(url, headers={"Accept": "application/json"}), timeout=20) as r:
+        return json.load(r)
+
+
+_GENRES = {}
+
+
+def deezer_genres():
+    """Deezer top-level genre id -> name (one call per run)."""
+    if not _GENRES:
+        _GENRES.update({g["id"]: g["name"] for g in _get_json(DEEZER + "/genre").get("data", []) if g.get("id")})
+    return _GENRES
+
+
+def deezer_tags(artist):
+    """Most common album genres of the Deezer artist with this name (public API, no key).
+    Track search is region-filtered (from Korea it returns covers), artist search is not. Same-name
+    artists: take one only when it has 5x the fans of the next, else [] and the AI fills it in."""
+    try:
+        found = _get_json(DEEZER + "/search/artist?" + urllib.parse.urlencode({"q": artist, "limit": 5}))
+        same = sorted((c for c in found.get("data") or []
+                       if difflib.SequenceMatcher(None, artist.casefold(), str(c.get("name", "")).casefold()).ratio() >= 0.9),
+                      key=lambda c: -int(c.get("nb_fan") or 0))
+        if not same or (len(same) > 1 and int(same[0].get("nb_fan") or 0) < 5 * int(same[1].get("nb_fan") or 0)):
+            return []
+        albums = _get_json(f"{DEEZER}/artist/{int(same[0]['id'])}/albums?limit=25").get("data") or []
+        names = deezer_genres()
+        counts = Counter(names[g] for g in (al.get("genre_id") for al in albums) if g in names)
+        return [n.lower() for n, _ in counts.most_common() if n not in REGION_ONLY][:MAX_TAGS]
+    except (urllib.error.URLError, json.JSONDecodeError, TimeoutError, KeyError, TypeError, ValueError) as e:
+        print(f"WARN: Deezer 조회 실패 ({artist}): {type(e).__name__}", file=sys.stderr)
+        return []
+
+
+def topic_tags(urls):
+    """YouTube topicCategories (Wikipedia URLs) -> tags: ".../Hip_hop_music" -> "hip hop"."""
+    names = [urllib.parse.unquote(u.rsplit("/", 1)[-1]).replace("_", " ").strip().lower() for u in urls]
+    names = [n.removesuffix(" music") for n in names if n and n != "music" and not n.startswith("music of")]
+    return sorted(dict.fromkeys(names), key=lambda n: n == "pop")[:MAX_TAGS]  # pop is on nearly all: last
+
+
+def youtube_tags(video_ids):
+    """videoId -> tags from YouTube topicDetails (1 quota per 50 videos). {} when not logged in."""
+    import ytmusic
+    if not ytmusic.TOKEN_FILE.exists():
+        return {}
+    out = {}
+    try:
+        for part in spotify.chunks(list(dict.fromkeys(video_ids)), 50):
+            for v in ytmusic.api("GET", "/videos", {"part": "topicDetails", "id": ",".join(part)}).get("items", []):
+                out[v["id"]] = topic_tags((v.get("topicDetails") or {}).get("topicCategories", []))
+    except (SystemExit, urllib.error.URLError) as e:  # ytmusic.api die()s on quota/login errors
+        print(f"WARN: YouTube topicDetails 조회 실패: {e}", file=sys.stderr)
+    return out
 
 
 def load_cache():
@@ -87,35 +162,40 @@ def main(argv=None):
     if not a.tracks:
         p.error("tracks.json 또는 --set 이 필요합니다")
     tracks = json.loads(Path(a.tracks).expanduser().read_text(encoding="utf-8-sig"))
-    artists = {}
+    artists = {}  # key -> (display name, YouTube videoId or None)
     for t in tracks:
         if t.get("artists"):
-            artists.setdefault(t["artists"][0].strip().lower(), (t["artists"][0], (t.get("artist_ids") or [None])[0]))
+            uri = t.get("uri") or ""
+            vid = uri.removeprefix(YT_PREFIX) if uri.startswith(YT_PREFIX) else None
+            artists.setdefault(t["artists"][0].strip().lower(), (t["artists"][0], vid))
 
+    todo = [k for k in artists if not (k in cache and (cache[k]["tags"] or cache[k].get("manual")))]  # empty: retry
     key = spotify.setting("LASTFM_API_KEY")
-    if not key:
-        print("WARN: LASTFM_API_KEY 없음 — Spotify genres만 사용합니다 (정확도 낮음).", file=sys.stderr)
-    stats = {"cache": 0, "lastfm": 0, "spotify": 0, "empty": 0}
-    for i, (k, (name, aid)) in enumerate(artists.items()):
-        if k in cache and (cache[k]["tags"] or cache[k].get("manual")):  # empty results get retried
-            stats["cache"] += 1
-            continue
+    for i, k in enumerate(todo):
+        name = artists[k][0]
         tags, src = [], "empty"
         if key:
             tags = lastfm_tags(name, key)
+            if tags is None:
+                key, tags = None, []  # unusable key: stop asking Last.fm for the rest of the run
             src = "lastfm" if tags else src
             time.sleep(0.2)  # Last.fm asks for <= 5 req/s
-        if not tags and aid:
-            try:
-                tags = [g.lower() for g in spotify.artist_genres(aid)][:MAX_TAGS]
-                src = "spotify" if tags else src
-            except urllib.error.HTTPError:
-                pass
-        cache[k] = {"tags": tags}
-        stats[src] += 1
+        if not tags:
+            tags = deezer_tags(name)
+            src = "deezer" if tags else src
+            time.sleep(0.15)  # Deezer allows 50 req / 5 s
+        cache[k] = {"tags": tags, "source": src}
         if i % 25 == 24:
             save_cache(cache)
+    yt = {k: artists[k][1] for k in todo if not cache[k]["tags"] and artists[k][1]}
+    topics = youtube_tags(list(yt.values())) if yt else {}
+    for k, vid in yt.items():
+        if topics.get(vid):
+            cache[k] = {"tags": topics[vid], "source": "youtube"}
     save_cache(cache)
+    stats = {"cache": len(artists) - len(todo)}
+    for k in todo:
+        stats[cache[k]["source"]] = stats.get(cache[k]["source"], 0) + 1
 
     result = {k: cache[k]["tags"] for k in artists}
     out = spotify.out_path(a.out, spotify.WORK / "tags.json")

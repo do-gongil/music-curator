@@ -32,7 +32,9 @@ Claude가 `setup` 스킬로 아래 과정을 안내합니다. 직접 해야 하�
 
 > Client ID는 비밀값이 아닙니다. Client secret은 필요 없습니다.
 
-### 2-2. Last.fm API 키 받기 (사용자가 직접)
+### 2-2. (선택) Last.fm API 키 받기
+2026년 12월부터 Last.fm API는 Pro 구독자만 쓸 수 있습니다. 구독이 없으면 이 단계는 건너뛰세요. 장르는 Deezer 공개 API로 조회합니다.
+
 1. https://www.last.fm/api/account/create (Last.fm 계정 필요)
 2. Application name만 적고 제출 → **API key** 복사
 3. 이 키는 비밀값입니다. 채팅에 붙이면 대화 기록에 남습니다. 싫다면 Claude Code 입력창에서 직접 실행하세요:
@@ -75,7 +77,7 @@ Claude는 항상 곡 목록을 먼저 보여주고 확인을 받은 뒤 Spotify�
 | `INVALID_CLIENT: Invalid redirect URI` | Dashboard의 Redirect URI가 `http://127.0.0.1:8888/callback`과 정확히 같은지 확인 (`localhost` 불가) |
 | 로그인 포트 사용 중 | Dashboard에 다른 포트(예: 8899)로 Redirect URI 추가 후 `setup --port 8899` |
 | 토큰 만료 | 최초 승인 후 6개월. `spotify.py login` 다시 실행 |
-| 장르가 이상하게 분류됨 | Last.fm 태그 문제. "Crush는 k-rnb로 지정해줘"처럼 말하면 수동 지정 |
+| 장르가 이상하게 분류됨 | 장르 데이터(Deezer/Last.fm) 문제. "Crush는 k-rnb로 지정해줘"처럼 말하면 수동 지정 |
 | 팔로우한 플레이리스트가 안 읽힘 | Spotify API 제한. 본인 소유/공동 플레이리스트만 가능 |
 
 ## 5. 로그아웃 / 삭제

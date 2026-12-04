@@ -4,12 +4,12 @@
 ![Spotify](https://img.shields.io/badge/Spotify%20Web%20API-1DB954?style=flat-square&logo=spotify&logoColor=white)
 ![Claude Code](https://img.shields.io/badge/Claude%20Code-Plugin-D97757?style=flat-square&logo=claude&logoColor=white)
 ![YouTube](https://img.shields.io/badge/YouTube%20Data%20API-FF0000?style=flat-square&logo=youtube&logoColor=white)
-![Last.fm](https://img.shields.io/badge/Last.fm-tags-D51007?style=flat-square)
+![Deezer](https://img.shields.io/badge/Deezer-genres-A238FF?style=flat-square)
 
 [English](README.en.md) · 한국어 · **[튜토리얼](TUTORIAL.md)**
 
 나에게 맞는 플레이리스트를 만들어주는 Plugin.
-Claude Code 스킬이 의존성 없는 Python CLI(`scripts/spotify.py`, `scripts/ytmusic.py`)로 Spotify Web API 또는 YouTube Data API를 호출하고, 장르 태그는 Last.fm에서 가져와 곡을 묶거나 추천 곡을 검증한 뒤 플레이리스트를 만듭니다.
+Claude Code 스킬이 의존성 없는 Python CLI(`scripts/spotify.py`, `scripts/ytmusic.py`)로 Spotify Web API 또는 YouTube Data API를 호출하고, 장르 태그는 Deezer 공개 API(키 불필요)에서 가져와 곡을 묶거나 추천 곡을 검증한 뒤 플레이리스트를 만듭니다.
 
 | 스킬 | 하는 일 | 예시 프롬프트 |
 |---|---|---|
@@ -41,7 +41,7 @@ flowchart LR
     SK --> CLI["scripts/spotify.py<br/>playlists · items · search"]
     CLI <-->|"PKCE 토큰<br/>token.json"| API["Spotify Web API"]
     CLI -->|"work/*_tracks.json"| TAGS["scripts/tags.py"]
-    TAGS <-->|"아티스트 태그"| LFM["Last.fm API"]
+    TAGS <-->|"아티스트 장르"| LFM["Deezer API"]
     TAGS <--> CACHE[("tags_cache.json")]
     TAGS -->|"work/*_tags.json"| GRP["scripts/group.py<br/>장르 매핑 · 그룹 · 유사도 정렬"]
     GRP -->|"work/*_groups.json"| SK
@@ -71,7 +71,7 @@ music-curator/
 │   ├── mcp_prompts.py             MCP 프롬프트 (스킬을 MCP 도구 기준으로 옮김)
 │   ├── spotify.py                 의존성 없는 Web API CLI (PKCE 로그인, items/search/create/add/replace/backup/doctor)
 │   ├── ytmusic.py                 같은 명령의 YouTube Music 판 (공식 Data API, 브라우저/Spotify 경유 검색, 할당량 안내)
-│   ├── tags.py                    아티스트 → 장르 태그 (Last.fm, 없으면 Spotify genres), tags_cache.json 캐시
+│   ├── tags.py                    아티스트 → 장르 태그 (Last.fm Pro 키 → Deezer → YouTube 주제), tags_cache.json 캐시
 │   ├── keybpm.py                  BPM·Key·Camelot 조회 결과 검증 + keybpm_cache.json 캐시, Camelot 변환
 │   └── group.py                   태그 → 메인 장르 매핑, 그룹핑, 유사도 순 정렬 (--keybpm 시 Camelot·BPM 반영, EXACT/SUBSTR 표 수정 가능)
 ├── tests/
@@ -102,7 +102,7 @@ music-curator/
      8888은 Jupyter 기본 포트라 겹치면 다른 포트로 등록하고 `SPOTIFY_REDIRECT_PORT`를 같은 값으로 설정
    - 앱 설정의 **User Management**에 본인 Spotify 계정 이메일 등록 (안 하면 403)
    - Client ID를 환경변수 `SPOTIFY_CLIENT_ID`로 설정 (PKCE라 client secret 불필요)
-2. **Last.fm API 키** (장르 태그용, 무료): https://www.last.fm/api/account/create → `LASTFM_API_KEY`
+2. (선택) **Last.fm API 키**: 2026년 12월부터 Last.fm API는 키 소유자의 Pro 구독이 필요합니다. 없어도 장르는 Deezer 공개 API(키 불필요)로 조회합니다. Pro 구독자만 https://www.last.fm/api/account/create → `LASTFM_API_KEY`
 3. 환경변수 설정 후 **터미널/Claude Code를 재시작**해야 반영된다.
 
    Windows (PowerShell):
@@ -189,7 +189,7 @@ Claude Code에서:
 - 플레이리스트 이름으로 지정
 - 곡 목록은 **본인 소유/공동** 플레이리스트만 읽힘 (팔로우만 한 플레이리스트, Spotify 알고리즘 플레이리스트 불가)
 - audio-features / recommendations / related-artists 사용 불가 → 유사도는 장르 태그 기반, 추천은 Claude + 검색 검증. BPM·Key는 `track-keybpm`이 Which Key & BPM(Songstats) 공개 검색 페이지에서 조회 (IP당 시간당 60회)
-- artist genres는 Spotify Dev Mode에서 응답하지 않음 → Last.fm 태그에 의존. 동명 아티스트가 있을 수 있음. (예: Dori | 남성 or 여성 싱어송라이터). 
+- Spotify API는 아티스트 장르를 더 이상 주지 않음 → 장르는 Deezer에서 아티스트를 이름으로 찾아 앨범 장르를 셉니다(첫 조회는 아티스트 200명에 약 3–4분, 이후 캐시). 장르가 굵직하고(R&B, Rap/Hip Hop 등), 동명 아티스트(예: Dori)는 팬 수가 압도적인 쪽이 없으면 비워 둡니다. 비거나 틀린 아티스트는 AI가 `set_artist_genres`로 채웁니다. 
 - Dev Mode는 개인·비상업 용도, 앱당 사용자 5명
 - 플레이리스트 삭제(언팔로우) 엔드포인트가 2026-02에 바뀌어 이 도구는 삭제를 지원하지 않음 → Spotify 앱에서 삭제
 - `replace`(재정렬)는 곡별 '추가한 날짜'를 초기화함. 로컬 파일/에피소드가 섞인 플레이리스트는 거부
