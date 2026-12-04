@@ -270,3 +270,10 @@ def test_tags_falls_back_lastfm_to_deezer_to_youtube(tmp_path, monkeypatch):
     assert out == {"bronze": ["r&b"], "한글가수": ["hip hop"], "nobody": []}
     cache = json.loads((tmp_path / "tags_cache.json").read_text(encoding="utf-8"))
     assert cache["bronze"]["source"] == "deezer" and cache["한글가수"]["source"] == "youtube"
+
+
+def test_ask_keeps_saved_value_when_stdin_is_empty(monkeypatch):
+    def eof(prompt=""):
+        raise EOFError
+    monkeypatch.setattr("builtins.input", eof)
+    assert spotify.ask("Client ID: ") == ""

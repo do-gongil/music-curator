@@ -506,7 +506,6 @@ def valid_client_id(cid):
 
 
 def cmd_setup(a):
-    import getpass
     print("1) https://developer.spotify.com/dashboard → Create app (API: Web API)")
     print(f"   Redirect URI: {REDIRECT_URI}")
     print("   Settings → User Management 에 본인 Spotify 계정 이메일 등록")
@@ -516,13 +515,24 @@ def cmd_setup(a):
     cid, key = a.client_id, a.lastfm_key
     # ponytail: prompt only when no flags given (Claude passes flags; Windows NUL looks like a tty)
     if not (cid or key or a.port) and sys.stdin.isatty():
-        cid = cid or input(f"Spotify Client ID [{setting('SPOTIFY_CLIENT_ID') or '없음'}]: ").strip()
-        key = key or getpass.getpass("Last.fm API key (선택·Pro 전용, 입력 숨김, 엔터=유지): ").strip()
+        cid = cid or ask(f"Spotify Client ID [{setting('SPOTIFY_CLIENT_ID') or '없음'}]: ")
+        key = key or ask("Last.fm API key (선택·Pro 전용, 입력 숨김, 엔터=유지): ", secret=True)
     if cid and not valid_client_id(cid):
         die("Client ID 형식이 아닙니다 (32자리 16진수). Dashboard → 앱 → Settings에서 복사하세요.")
     save_config({"SPOTIFY_CLIENT_ID": cid, "LASTFM_API_KEY": key, "SPOTIFY_REDIRECT_PORT": a.port})
     print(f"저장: {CONFIG_FILE}")
     cmd_doctor(a)
+
+
+def ask(prompt, secret=False):
+    """input()/getpass() that returns "" (keep the saved value) when stdin gives nothing, e.g. Claude Code's `!`
+    where the null device still looks like a terminal on Windows."""
+    import getpass
+    try:
+        return (getpass.getpass if secret else input)(prompt).strip()
+    except EOFError:
+        print()
+        return ""
 
 
 def lastfm_check():

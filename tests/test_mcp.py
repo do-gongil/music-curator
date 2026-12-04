@@ -97,3 +97,15 @@ def test_youtube_tools_registered():
     import asyncio
     names = {t.name for t in asyncio.run(mcp_server.mcp.list_tools())}
     assert {"yt_search_pending", "yt_search_save", "search_tracks", "reorder_playlist"} <= names
+
+
+def test_desktop_config_found_in_store_install(tmp_path, monkeypatch):
+    import cli
+    monkeypatch.setattr(cli.sys, "platform", "win32")
+    monkeypatch.setenv("APPDATA", str(tmp_path / "Roaming"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
+    assert cli.client_configs()["Claude Desktop"] == tmp_path / "Roaming" / "Claude" / "claude_desktop_config.json"
+    store = tmp_path / "Local" / "Claude-Data" / "claude_abc123" / "claude_desktop_config.json"
+    store.parent.mkdir(parents=True)
+    store.write_text("{}", encoding="utf-8")
+    assert cli.client_configs()["Claude Desktop"] == store

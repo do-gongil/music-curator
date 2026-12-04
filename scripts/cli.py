@@ -28,6 +28,13 @@ def client_configs():
     """MCP config files of apps that read {"mcpServers": {...}}."""
     if sys.platform == "win32":
         desktop = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "Claude"
+        # Store (MSIX) installs don't read %APPDATA%\Claude: their config sits in Claude-Data\claude_<id>
+        # (or the package's virtualized Roaming folder). Use the one that already exists.
+        local = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        found = sorted(local.glob("Claude-Data/claude_*/claude_desktop_config.json")) + \
+            sorted(local.glob("Packages/Claude_*/LocalCache/Roaming/Claude/claude_desktop_config.json"))
+        if found:
+            desktop = found[0].parent
     elif sys.platform == "darwin":
         desktop = Path.home() / "Library" / "Application Support" / "Claude"
     else:
@@ -71,7 +78,7 @@ def pick_platforms(argv):
     if not sys.stdin.isatty():
         return ("spotify",), argv
     print("어떤 서비스를 쓸까요?\n  1) Spotify\n  2) YouTube Music\n  3) 둘 다")
-    return PLATFORM_CHOICES.get(input("> [1] ").strip() or "1", ("spotify",)), argv
+    return PLATFORM_CHOICES.get(spotify.ask("> [1] ") or "1", ("spotify",)), argv
 
 
 def setup(argv):
@@ -91,7 +98,7 @@ def setup(argv):
     for i, (app, path) in enumerate(apps, 1):
         print(f"  {i}) {app}  ({path})")
     print(f"  {len(apps) + 1}) Claude Code (명령만 안내)\n  엔터) 건너뛰기")
-    picks = input("> ").replace(" ", "").split(",") if sys.stdin.isatty() else []
+    picks = spotify.ask("> ").replace(" ", "").split(",") if sys.stdin.isatty() else []
     for p in filter(None, picks):
         if p == str(len(apps) + 1):
             print(f"  실행하세요: claude mcp add {SERVER} -- {RUN} serve")

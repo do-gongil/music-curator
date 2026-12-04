@@ -150,14 +150,17 @@ def yt_search_save(results: list[dict]) -> list[dict]:
 
 @mcp.tool()
 def create_playlist(name: str, uris: list[str], description: str = "", platform: Platform = None) -> str:
-    """Create a private playlist with these track uris in this order. Confirm with the user first."""
+    """Create a private playlist with these track uris in this order. Confirm with the user first.
+    YouTube Music: costs 50 + 50 per track of the 10,000 daily quota; state that number in the confirmation
+    (e.g. 5 tracks = 300)."""
     a = argparse.Namespace(name=name, uris=_uris_file(uris), key=None, description=description)
     return run(_mod(platform, uris).cmd_create, a)[1]
 
 
 @mcp.tool()
 def add_tracks(playlist: str, uris: list[str], platform: Platform = None) -> str:
-    """Append track uris to an existing playlist. Confirm with the user first."""
+    """Append track uris to an existing playlist. Confirm with the user first.
+    YouTube Music: costs 50 per track of the 10,000 daily quota; state that number in the confirmation."""
     a = argparse.Namespace(playlist=playlist, uris=_uris_file(uris), key=None)
     return run(_mod(platform, uris).cmd_add, a)[1]
 

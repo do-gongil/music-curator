@@ -533,7 +533,6 @@ def cmd_replace(a):
 # ---------- setup / doctor ----------
 
 def cmd_setup(a):
-    import getpass
     print("1) https://console.cloud.google.com → 새 프로젝트 만들기")
     print("2) API 및 서비스 → 라이브러리 → 'YouTube Data API v3' 사용 설정")
     print("3) Google 인증 플랫폼(OAuth 동의 화면) → 대상: 외부, 테스트 사용자에 본인 Google 계정 추가")
@@ -544,10 +543,10 @@ def cmd_setup(a):
     print("5) (선택) Last.fm API key: Last.fm Pro 구독자만. 없으면 장르는 Deezer와 YouTube 주제 정보로 조회합니다.")
     cid, secret, key = a.client_id, a.client_secret, a.lastfm_key
     if not (cid or secret or key) and sys.stdin.isatty():
-        cid = input(f"Client ID [{spotify.setting('YT_CLIENT_ID') or '없음'}]: ").strip()
-        secret = getpass.getpass("Client secret (입력 숨김, 엔터=유지): ").strip()
+        cid = spotify.ask(f"Client ID [{spotify.setting('YT_CLIENT_ID') or '없음'}]: ")
+        secret = spotify.ask("Client secret (입력 숨김, 엔터=유지): ", secret=True)
         if not spotify.setting("LASTFM_API_KEY"):
-            key = getpass.getpass("Last.fm API key (선택·Pro 전용, 입력 숨김, 엔터=건너뛰기): ").strip()
+            key = spotify.ask("Last.fm API key (선택·Pro 전용, 입력 숨김, 엔터=건너뛰기): ", secret=True)
     if cid and not valid_client_id(cid):
         die("Client ID 형식이 아닙니다 (….apps.googleusercontent.com). 클라이언트 화면에서 복사하세요.")
     spotify.save_config({"YT_CLIENT_ID": cid, "YT_CLIENT_SECRET": secret, "LASTFM_API_KEY": key})
