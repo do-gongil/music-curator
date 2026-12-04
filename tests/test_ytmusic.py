@@ -47,7 +47,12 @@ def test_track_parsing_topic_mv_and_deleted():
     t = ytmusic.make_track(A, "Time Slip", "Bronze - Topic", "PL")
     assert t["uri"] == "ytmusic:track:" + A and t["name"] == "Time Slip" and t["artists"] == ["Bronze"]
     mv = ytmusic.make_track(B, "NewJeans - Ditto (Official MV)", "HYBE LABELS", "PL")
-    assert mv["artists"] == ["NewJeans"] and mv["name"] == "Ditto (Official MV)"
+    assert mv["artists"] == ["NewJeans"] and mv["name"] == "Ditto"
+    duo = ytmusic.make_track(B, "[MV] PATEKO (파테코), Kid Wine - 친구 (Official Music Video)", "Kid Wine", "PL")
+    assert duo["artists"] == ["PATEKO", "Kid Wine"] and duo["name"] == "친구"
+    assert ytmusic.confidence("PATEKO - 친구", duo["name"], duo["artists"]) == 1.0
+    nfd = ytmusic.make_track(B, "친구", "PATEKO - Topic", "PL")  # API sends NFD Hangul
+    assert nfd["name"] == "친구" and ytmusic.confidence("PATEKO - 친구", "친구", ["PATEKO"]) == 1.0
     item = {"id": "i1", "snippet": {"title": "X", "videoOwnerChannelTitle": "Y - Topic", "resourceId": {"videoId": C}}}
     assert ytmusic.track_from_item(item, "PL")["artists"] == ["Y"]
     deleted = {"id": "i2", "snippet": {"title": "Deleted video", "resourceId": {"videoId": A}}}

@@ -22,6 +22,7 @@ import json
 import re
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -60,14 +61,19 @@ def artist_of(channel):
     return re.sub(r"VEVO$", "", c).strip() or c
 
 
+VIDEO_TAG = re.compile(r"\s*[\[(【](?:official|mv|m/v|lyrics?|audio|video|visuali[sz]er|music video)[^\])】]*[\])】]", re.I)
+
+
 def make_track(vid, title, channel, playlist, **extra):
-    """Topic uploads are 'title' by '<artist> - Topic'; other uploads are often 'Artist - Title (Official ...)'."""
-    title, channel = title or "", channel or ""
+    """Topic uploads are 'title' by '<artist> - Topic'; other uploads are often
+    '[MV] Artist (Alias), Other - Title (Official Music Video)' -> ["Artist", "Other"], "Title"."""
+    title, channel = (unicodedata.normalize("NFC", x or "") for x in (title, channel))  # API sends NFD Hangul
     if not channel.endswith(" - Topic") and " - " in title:
-        artist, title = (x.strip() for x in title.split(" - ", 1))
+        artist, title = (x.strip() for x in VIDEO_TAG.sub("", title).split(" - ", 1))
+        artists = [re.sub(r"\s*\([^)]*\)", "", a).strip() for a in re.split(r",\s*|\s+&\s+|\s+[xX]\s+", artist)]
     else:
-        artist = artist_of(channel)
-    return {"uri": PREFIX + vid, "name": title, "artists": [artist] if artist else [], "playlist": playlist, **extra}
+        artists = [artist_of(channel)]
+    return {"uri": PREFIX + vid, "name": title, "artists": [a for a in artists if a], "playlist": playlist, **extra}
 
 
 def track_from_item(item, playlist_name):

@@ -24,6 +24,7 @@ import re
 import secrets
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -146,7 +147,7 @@ def load_uris(path, key=None, prefix="spotify:track:"):
 
 
 def _norm(s):
-    s = s.casefold()
+    s = unicodedata.normalize("NFC", s).casefold()  # YouTube sends Hangul decomposed (NFD)
     s = re.sub(r"\s+-\s+.*(remaster|version|edit|mix|live|mono|stereo).*$", "", s)
     s = re.sub(r"\((?:[^)]*(remaster|version|edit|feat|with)[^)]*)\)", "", s)
     return re.sub(r"\s+", " ", s).strip()
@@ -157,7 +158,8 @@ def match_confidence(artist, title, track):
     if not artist:
         return round(t_score, 3)
     names = [a.get("name", "") for a in track.get("artists", [])] or [""]
-    a_score = max(difflib.SequenceMatcher(None, artist.casefold(), n.casefold()).ratio() for n in names)
+    nfc = lambda x: unicodedata.normalize("NFC", x).casefold()  # noqa: E731
+    a_score = max(difflib.SequenceMatcher(None, nfc(artist), nfc(n)).ratio() for n in names)
     return round(0.6 * t_score + 0.4 * a_score, 3)
 
 
