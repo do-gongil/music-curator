@@ -479,7 +479,7 @@ def cmd_create(a):
     print(f"예상 할당량: {COST['insert'] * (len(ids) + 1)} (하루 10,000)")
     p = api("POST", "/playlists", {"part": "snippet,status"},
             {"snippet": {"title": a.name, "description": a.description or ""}, "status": {"privacyStatus": "private"}})
-    link = f"https://music.youtube.com/playlist?list={p['id']}"
+    link = f"https://www.youtube.com/playlist?list={p['id']}"
     print(f"플레이리스트 생성(비공개): {a.name} {link}")
     add_videos(p["id"], ids)
     fetch_playlists()
