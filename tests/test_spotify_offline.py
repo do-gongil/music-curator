@@ -277,3 +277,14 @@ def test_ask_keeps_saved_value_when_stdin_is_empty(monkeypatch):
         raise EOFError
     monkeypatch.setattr("builtins.input", eof)
     assert spotify.ask("Client ID: ") == ""
+
+
+def test_setup_copies_env_only_values_into_config(tmp_path, monkeypatch):
+    import argparse
+    monkeypatch.setattr(spotify, "HOME", tmp_path)
+    monkeypatch.setattr(spotify, "CONFIG_FILE", tmp_path / "config.json")
+    monkeypatch.setattr(spotify, "cmd_doctor", lambda a: None)
+    monkeypatch.setenv("SPOTIFY_CLIENT_ID", "c" * 32)
+    monkeypatch.delenv("LASTFM_API_KEY", raising=False)
+    spotify.cmd_setup(argparse.Namespace(client_id=None, lastfm_key=None, port=9999, open=False))  # flags: no prompt
+    assert json.loads((tmp_path / "config.json").read_text(encoding="utf-8"))["SPOTIFY_CLIENT_ID"] == "c" * 32

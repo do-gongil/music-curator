@@ -519,7 +519,9 @@ def cmd_setup(a):
         key = key or ask("Last.fm API key (선택·Pro 전용, 입력 숨김, 엔터=유지): ", secret=True)
     if cid and not valid_client_id(cid):
         die("Client ID 형식이 아닙니다 (32자리 16진수). Dashboard → 앱 → Settings에서 복사하세요.")
-    save_config({"SPOTIFY_CLIENT_ID": cid, "LASTFM_API_KEY": key, "SPOTIFY_REDIRECT_PORT": a.port})
+    # Env-only values are copied into config.json: AI apps may start the MCP server without the user's env vars.
+    save_config({"SPOTIFY_CLIENT_ID": cid or setting("SPOTIFY_CLIENT_ID"), "LASTFM_API_KEY": key or setting("LASTFM_API_KEY"),
+                 "SPOTIFY_REDIRECT_PORT": a.port})
     print(f"저장: {CONFIG_FILE}")
     cmd_doctor(a)
 

@@ -549,7 +549,9 @@ def cmd_setup(a):
             key = spotify.ask("Last.fm API key (선택·Pro 전용, 입력 숨김, 엔터=건너뛰기): ", secret=True)
     if cid and not valid_client_id(cid):
         die("Client ID 형식이 아닙니다 (….apps.googleusercontent.com). 클라이언트 화면에서 복사하세요.")
-    spotify.save_config({"YT_CLIENT_ID": cid, "YT_CLIENT_SECRET": secret, "LASTFM_API_KEY": key})
+    spotify.save_config({"YT_CLIENT_ID": cid or spotify.setting("YT_CLIENT_ID"),
+                         "YT_CLIENT_SECRET": secret or spotify.setting("YT_CLIENT_SECRET"),
+                         "LASTFM_API_KEY": key or spotify.setting("LASTFM_API_KEY")})  # env-only -> config
     print(f"저장: {spotify.CONFIG_FILE}")
     cmd_doctor(a)
 
