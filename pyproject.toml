@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "music-curator"
 version = "0.6.0"
 description = "Curate Spotify or YouTube Music playlists from any MCP app (Claude Desktop, Cursor, Claude Code): build from a description, group by genre, reorder similar songs together."
-readme = "README.en.md"
+readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 dependencies = ["mcp>=2.3,<3"]
