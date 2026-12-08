@@ -73,7 +73,7 @@ music-curator/
 │   ├── mcp_prompts.py             MCP prompts (the skills rewritten for the MCP tools)
 │   ├── spotify.py                 dependency-free Web API CLI (PKCE login, items/search/create/add/replace/backup/doctor)
 │   ├── ytmusic.py                 the same commands for YouTube Music (official Data API, browser / via-Spotify search, quota estimates)
-│   ├── tags.py                    artist → genre tags (Last.fm Pro key → Deezer → YouTube topics), cached in tags_cache.json
+│   ├── tags.py                    artist → genre tags (Deezer → Last.fm Pro key → YouTube topics), cached in tags_cache.json
 │   ├── keybpm.py                  validates BPM/key/Camelot lookups + keybpm_cache.json cache, Camelot conversion
 │   └── group.py                   tag → main genre mapping, grouping, similarity ordering (uses Camelot and BPM with --keybpm; EXACT/SUBSTR tables are editable)
 ├── tests/
@@ -104,7 +104,7 @@ Manual steps below. Instead of env vars you can run `python scripts/spotify.py s
      If port 8888 is taken (e.g. Jupyter), register another port and set `SPOTIFY_REDIRECT_PORT` to match
    - Add your Spotify account email under the app's **User Management** (otherwise you get 403)
    - Set the Client ID as env var `SPOTIFY_CLIENT_ID` (PKCE flow, no client secret needed)
-2. (Optional) **Last.fm API key**: since December 2026 the Last.fm API requires the key owner to have Pro. Without it, genres come from the Deezer public API (no key). Pro subscribers only: https://www.last.fm/api/account/create → `LASTFM_API_KEY`
+2. (Optional) **Last.fm API key**: since December 2026 the Last.fm API requires the key owner to have Pro. Genres come from the free Deezer public API (no key) either way; a working Last.fm key only fills in artists Deezer can't place. Pro subscribers only: https://www.last.fm/api/account/create → `LASTFM_API_KEY`
 3. **Restart your terminal / Claude Code** after setting env vars.
 
    Windows (PowerShell):
@@ -164,7 +164,7 @@ The wizard asks which service (Spotify / YouTube Music / both), walks you throug
 and registers the server in the app you pick (Claude Desktop, Cursor; the existing config is backed up). Restart the app to see the tools.
 For Claude Code: `claude mcp add music-curator -- uvx --from git+https://github.com/do-gongil/music-curator music-curator serve`.
 
-- Tools: `doctor`, `login`, `list_playlists`, `get_tracks`, `search_tracks`, `create_playlist`, `add_tracks`, `reorder_playlist`, `analyze_playlist`, `set_artist_genres`, `keybpm_pending`, `keybpm_save`, `get_keybpm`, `yt_search_pending`, `yt_search_save`
+- Tools: `doctor`, `login`, `list_playlists`, `get_tracks`, `search_tracks`, `create_playlist`, `add_tracks`, `reorder_playlist`, `analyze_playlist`, `set_artist_genres`, `track_info`, `keybpm_pending`, `keybpm_save`, `get_keybpm`, `yt_search_pending`, `yt_search_save`
   (most take `platform`: `spotify` | `ytmusic`; default is the service chosen in setup)
 - Prompts (same steps as the skills): `from_prompt`, `extend`, `mix`, `curate`, `report`, `keybpm`, `setup`. Pick them from the app's prompt menu (Claude Desktop: `+` → music-curator).
 - BPM/key lookup: the server hands out lookup URLs, the app's browser tool opens and reads them, and the server validates and caches the results.

@@ -251,13 +251,13 @@ def test_topic_tags_and_macro_mapping():
     assert group.macro_of(["alternative"]) == "indie" and group.macro_of(["rap/hip hop"]) == "hip-hop"
 
 
-def test_tags_falls_back_lastfm_to_deezer_to_youtube(tmp_path, monkeypatch):
+def test_tags_deezer_first_then_lastfm_then_youtube(tmp_path, monkeypatch):
     monkeypatch.setattr(tagmod, "CACHE", tmp_path / "tags_cache.json")
     monkeypatch.setattr(spotify, "WORK", tmp_path)
     monkeypatch.setattr(spotify, "setting", lambda k, d=None: "key" if k == "LASTFM_API_KEY" else d)
     monkeypatch.setattr(tagmod.time, "sleep", lambda s: None)
     lastfm_calls = []
-    monkeypatch.setattr(tagmod, "lastfm_tags", lambda a, k: lastfm_calls.append(a))  # None = unusable key (Pro)
+    monkeypatch.setattr(tagmod, "lastfm_tags", lambda a, k: lastfm_calls.append(a) or (["indie"] if a == "Nobody" else []))
     monkeypatch.setattr(tagmod, "deezer_tags", lambda a: ["r&b"] if a == "Bronze" else [])
     monkeypatch.setattr(tagmod, "youtube_tags", lambda ids: {"vid00000001": ["hip hop"]})
     tracks = [{"uri": "spotify:track:x", "name": "Time Slip", "artists": ["Bronze"]},
@@ -265,11 +265,25 @@ def test_tags_falls_back_lastfm_to_deezer_to_youtube(tmp_path, monkeypatch):
               {"uri": "ytmusic:track:vid00000002", "name": "Song", "artists": ["Nobody"]}]
     (tmp_path / "t.json").write_text(json.dumps(tracks, ensure_ascii=False), encoding="utf-8")
     tagmod.main([str(tmp_path / "t.json"), "--out", str(tmp_path / "tags.json")])
-    assert lastfm_calls == ["Bronze"]  # key dropped after the first refusal
+    assert lastfm_calls == ["한글가수", "Nobody"]  # only artists Deezer couldn't place
     out = json.loads((tmp_path / "tags.json").read_text(encoding="utf-8"))
-    assert out == {"bronze": ["r&b"], "한글가수": ["hip hop"], "nobody": []}
+    assert out == {"bronze": ["r&b"], "한글가수": ["hip hop"], "nobody": ["indie"]}
     cache = json.loads((tmp_path / "tags_cache.json").read_text(encoding="utf-8"))
-    assert cache["bronze"]["source"] == "deezer" and cache["한글가수"]["source"] == "youtube"
+    assert [cache[k]["source"] for k in ("bronze", "한글가수", "nobody")] == ["deezer", "youtube", "lastfm"]
+
+
+def test_tags_stops_asking_lastfm_after_unusable_key(tmp_path, monkeypatch):
+    monkeypatch.setattr(tagmod, "CACHE", tmp_path / "tags_cache.json")
+    monkeypatch.setattr(spotify, "WORK", tmp_path)
+    monkeypatch.setattr(spotify, "setting", lambda k, d=None: "key" if k == "LASTFM_API_KEY" else d)
+    monkeypatch.setattr(tagmod.time, "sleep", lambda s: None)
+    calls = []
+    monkeypatch.setattr(tagmod, "lastfm_tags", lambda a, k: calls.append(a))  # None = unusable key (Pro)
+    monkeypatch.setattr(tagmod, "deezer_tags", lambda a: [])
+    tracks = [{"uri": "spotify:track:x", "name": "A", "artists": ["A"]}, {"uri": "spotify:track:y", "name": "B", "artists": ["B"]}]
+    (tmp_path / "t.json").write_text(json.dumps(tracks), encoding="utf-8")
+    tagmod.main([str(tmp_path / "t.json"), "--out", str(tmp_path / "tags.json")])
+    assert calls == ["A"]
 
 
 def test_ask_keeps_saved_value_when_stdin_is_empty(monkeypatch):

@@ -1,7 +1,7 @@
 """Artist -> genre tags for the primary artist of each track.
 
-Sources, first hit wins: Last.fm (only if LASTFM_API_KEY works; Pro required since Dec 2026) ->
-Deezer public API (no key, most common album genres of the artist) -> YouTube topicDetails (YouTube tracks)
+Sources, first hit wins: Deezer public API (free, no key; most common album genres of the artist) ->
+Last.fm (only if LASTFM_API_KEY works; Pro required since Dec 2026) -> YouTube topicDetails (YouTube tracks)
 -> nothing (the AI fills `unclassified` artists with --set).
 
 Usage:
@@ -184,8 +184,12 @@ def main(argv=None):
 
     todo = [k for k in artists if not (k in cache and (cache[k]["tags"] or cache[k].get("manual")))]  # empty: retry
     found = {}  # key -> (tags, source)
-    key = spotify.setting("LASTFM_API_KEY")
-    for k in todo:
+    # Deezer answers slowly from some regions (~0.5 s each); workers overlap the waiting, _get_json keeps the pace
+    with ThreadPoolExecutor(max_workers=DEEZER_WORKERS) as pool:
+        for k, tags in zip(todo, pool.map(lambda k: deezer_tags(artists[k][0]), todo)):
+            found[k] = (tags, "deezer" if tags else "empty")
+    key = spotify.setting("LASTFM_API_KEY")  # optional: only fills artists Deezer couldn't place
+    for k in [k for k in todo if not found[k][0]]:
         if not key:
             break
         tags = lastfm_tags(artists[k][0], key)
@@ -194,11 +198,6 @@ def main(argv=None):
         elif tags:
             found[k] = (tags, "lastfm")
         time.sleep(0.2)  # Last.fm asks for <= 5 req/s
-    rest = [k for k in todo if k not in found]
-    # Deezer answers slowly from some regions (~0.5 s each); workers overlap the waiting, _get_json keeps the pace
-    with ThreadPoolExecutor(max_workers=DEEZER_WORKERS) as pool:
-        for k, tags in zip(rest, pool.map(lambda k: deezer_tags(artists[k][0]), rest)):
-            found[k] = (tags, "deezer" if tags else "empty")
     for k in todo:
         tags, src = found[k]
         cache[k] = {"tags": tags, "source": src}

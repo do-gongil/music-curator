@@ -109,3 +109,28 @@ def test_desktop_config_found_in_store_install(tmp_path, monkeypatch):
     store.parent.mkdir(parents=True)
     store.write_text("{}", encoding="utf-8")
     assert cli.client_configs()["Claude Desktop"] == store
+
+
+def test_track_info_resolves_links_and_adds_genres(tmp_path, monkeypatch):
+    import keybpm
+    import tags as tagmod
+    import ytmusic
+    monkeypatch.setattr(spotify, "WORK", tmp_path / "work")
+    monkeypatch.setattr(keybpm, "CACHE", tmp_path / "kb.json")
+    monkeypatch.setattr(tagmod, "CACHE", tmp_path / "tags.json")
+    tagmod.save_cache({"cmnd": {"tags": ["hyperpop"], "source": "deezer"}})
+    monkeypatch.setattr(tagmod, "deezer_tags", lambda artist: ["j-pop"])  # offline
+    monkeypatch.setattr(tagmod, "youtube_tags", lambda ids: {})
+    sid = "4pGH17JPZTbM5LGZzo6SgE"
+    monkeypatch.setattr(spotify, "api", lambda m, path, *a, **k: {
+        "uri": "spotify:track:" + sid, "name": "404 Girl", "artists": [{"name": "Cmnd"}],
+        "album": {"name": "404 Girl", "release_date": "2026-06-23"}})
+    monkeypatch.setattr(ytmusic, "videos", lambda ids: {"Ab3dEfGh1Jk": {"title": "Time Slip", "channelTitle": "Bronze - Topic"}})
+    sp, yt, gone, bad = mcp_server.track_info([
+        f"https://open.spotify.com/intl-ko/track/{sid}?si=29b3e58beb46486e",
+        "https://music.youtube.com/watch?v=Ab3dEfGh1Jk&si=x", "https://youtu.be/Zz3dEfGh1Jk", "Cmnd - 404 Girl"])
+    assert sp["uri"] == "spotify:track:" + sid and sp["genres"] == ["hyperpop"] and sp["release_date"] == "2026-06-23"
+    assert sp["key"] is None and "whichkeybpm.com" in sp["lookup_url"]
+    assert yt["uri"] == "ytmusic:track:Ab3dEfGh1Jk" and yt["artists"] == ["Bronze"] and "playlist" not in yt
+    assert yt["genres"] == ["j-pop"]
+    assert gone["error"] == "video not found" and "error" in bad

@@ -542,7 +542,7 @@ def lastfm_check():
     Genres come from Deezer without it, so only a key that is set but broken (not Pro) is reported."""
     key = setting("LASTFM_API_KEY")
     if not key:
-        return True, "Last.fm API key 없음 (선택 사항, 장르는 Deezer로 조회)", ""
+        return True, "Last.fm API key 없음 (선택 사항: Last.fm Pro 구독자만 사용 가능, 장르는 Deezer로 조회)", ""
     try:
         q = urllib.parse.urlencode({"method": "artist.gettoptags", "artist": "Radiohead", "api_key": key, "format": "json"})
         with urlopen("https://ws.audioscrobbler.com/2.0/?" + q, timeout=20) as r:

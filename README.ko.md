@@ -71,7 +71,7 @@ music-curator/
 │   ├── mcp_prompts.py             MCP 프롬프트 (스킬을 MCP 도구 기준으로 옮김)
 │   ├── spotify.py                 의존성 없는 Web API CLI (PKCE 로그인, items/search/create/add/replace/backup/doctor)
 │   ├── ytmusic.py                 같은 명령의 YouTube Music 판 (공식 Data API, 브라우저/Spotify 경유 검색, 할당량 안내)
-│   ├── tags.py                    아티스트 → 장르 태그 (Last.fm Pro 키 → Deezer → YouTube 주제), tags_cache.json 캐시
+│   ├── tags.py                    아티스트 → 장르 태그 (Deezer → Last.fm Pro 키 → YouTube 주제), tags_cache.json 캐시
 │   ├── keybpm.py                  BPM·Key·Camelot 조회 결과 검증 + keybpm_cache.json 캐시, Camelot 변환
 │   └── group.py                   태그 → 메인 장르 매핑, 그룹핑, 유사도 순 정렬 (--keybpm 시 Camelot·BPM 반영, EXACT/SUBSTR 표 수정 가능)
 ├── tests/
@@ -102,7 +102,7 @@ music-curator/
      8888은 Jupyter 기본 포트라 겹치면 다른 포트로 등록하고 `SPOTIFY_REDIRECT_PORT`를 같은 값으로 설정
    - 앱 설정의 **User Management**에 본인 Spotify 계정 이메일 등록 (안 하면 403)
    - Client ID를 환경변수 `SPOTIFY_CLIENT_ID`로 설정 (PKCE라 client secret 불필요)
-2. (선택) **Last.fm API 키**: 2026년 12월부터 Last.fm API는 키 소유자의 Pro 구독이 필요합니다. 없어도 장르는 Deezer 공개 API(키 불필요)로 조회합니다. Pro 구독자만 https://www.last.fm/api/account/create → `LASTFM_API_KEY`
+2. (선택) **Last.fm API 키**: 2026년 12월부터 Last.fm API는 키 소유자의 Pro 구독이 필요합니다. 장르는 키와 관계없이 무료 Deezer 공개 API(키 불필요)로 먼저 조회하고, 동작하는 Last.fm 키는 Deezer가 분류하지 못한 아티스트만 보충합니다. Pro 구독자만 https://www.last.fm/api/account/create → `LASTFM_API_KEY`
 3. 환경변수 설정 후 **터미널/Claude Code를 재시작**해야 반영된다.
 
    Windows (PowerShell):
@@ -162,7 +162,7 @@ uvx --from git+https://github.com/do-gongil/music-curator music-curator setup
 쓸 앱(Claude Desktop, Cursor) 설정 파일에 서버 등록(기존 파일은 백업)까지 진행한다. 앱을 재시작하면 도구가 보인다.
 Claude Code에는 `claude mcp add music-curator -- uvx --from git+https://github.com/do-gongil/music-curator music-curator serve`.
 
-- 도구: `doctor`, `login`, `list_playlists`, `get_tracks`, `search_tracks`, `create_playlist`, `add_tracks`, `reorder_playlist`, `analyze_playlist`, `set_artist_genres`, `keybpm_pending`, `keybpm_save`, `get_keybpm`, `yt_search_pending`, `yt_search_save`
+- 도구: `doctor`, `login`, `list_playlists`, `get_tracks`, `search_tracks`, `create_playlist`, `add_tracks`, `reorder_playlist`, `analyze_playlist`, `set_artist_genres`, `track_info`, `keybpm_pending`, `keybpm_save`, `get_keybpm`, `yt_search_pending`, `yt_search_save`
   (대부분 `platform`: `spotify` | `ytmusic` 인자를 받는다. 생략하면 setup에서 고른 서비스)
 - 프롬프트(스킬과 같은 작업 순서): `from_prompt`, `extend`, `mix`, `curate`, `report`, `keybpm`, `setup`. 앱의 프롬프트 메뉴(Claude Desktop은 `+` → music-curator)에서 고른다.
 - BPM·Key 조회: 서버가 조회할 주소를 주면 앱의 브라우저 도구가 페이지를 열어 읽고, 결과를 서버가 검증해 캐시한다.

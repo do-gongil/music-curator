@@ -3,6 +3,7 @@ import argparse
 import contextlib
 import io
 import json
+import re
 import sys
 import urllib.error
 from pathlib import Path
@@ -24,7 +25,7 @@ INSTRUCTIONS = """Curate the user's Spotify or YouTube Music playlists.
 - Run `doctor` first when anything fails; `login` opens a browser for Spotify sign-in.
 - New playlist from a description: write real songs you are sure exist as "Artist - Title" (max 2 per artist),
   verify with `search_tracks`, keep confidence >= 0.8 (0.6-0.8 only if it is the same recording), never invent songs.
-  If the user names an example song ("like X"), it must be track 1.
+  If the user names an example song ("like X"), it must be track 1. For a song link, `track_info` gives its genres.
 - Show the track list and get the user's OK before `create_playlist`, `add_tracks` or `reorder_playlist`.
   Tell them reordering resets each song's "date added" (the automatic backup cannot restore that).
 - `analyze_playlist` groups by genre and gives `mix_order` (similar songs next to each other, Camelot/BPM aware when cached).
@@ -192,6 +193,62 @@ def analyze_playlist(playlist: str, platform: Platform = None) -> dict:
             "groups": {g: {"tracks": [names[u] for u in us], "uris": us} for g, us in result["groups"].items()},
             "mix_order": result["mix_order"],
             "keybpm_known": len(kb)}
+
+
+SPOTIFY_TRACK = re.compile(r"(?:spotify:track:|open\.spotify\.com/(?:intl-[a-z]+(?:-[a-z]+)?/)?track/)([A-Za-z0-9]{22})")
+YT_VIDEO = re.compile(r"(?:ytmusic:track:|[?&]v=|youtu\.be/|/shorts/)([A-Za-z0-9_-]{11})")
+
+
+def _resolve(refs):
+    """Track links / uris -> track dicts, in input order. Unknown or deleted ones become {"ref", "error"}."""
+    found = [(r, SPOTIFY_TRACK.search(r or ""), YT_VIDEO.search(r or "")) for r in refs]
+    yt_ids = [y.group(1) for _, s, y in found if not s and y]
+    snippets = run(ytmusic.videos, yt_ids)[0] if yt_ids else {}
+    out = []
+    for ref, s, y in found:
+        if s:
+            try:
+                t = run(spotify.api, "GET", f"/tracks/{s.group(1)}")[0]
+            except ToolError as e:
+                out.append({"ref": ref, "error": str(e)})
+                continue
+            out.append({"uri": t["uri"], "name": t["name"], "artists": [a["name"] for a in t["artists"]],
+                        "album": t["album"]["name"], "release_date": t["album"].get("release_date")})
+        elif y and y.group(1) in snippets:
+            sn = snippets[y.group(1)]
+            t = ytmusic.make_track(y.group(1), sn.get("title"), sn.get("channelTitle"), None)
+            out.append({k: v for k, v in t.items() if k != "playlist"})
+        else:
+            out.append({"ref": ref, "error": "not a Spotify track / YouTube video link or uri" if not y else "video not found"})
+    return out
+
+
+@mcp.tool()
+def track_info(tracks: list[str], platform: Platform = None) -> list[dict]:
+    """Look up single songs without a playlist: Spotify track links or spotify:track: uris, YouTube / YouTube Music
+    links or ytmusic:track: uris. Returns name, artists (album and release date on Spotify), genres of the first
+    artist (cache -> Deezer; [] when unknown: ask the user or set_artist_genres), cached key/BPM/Camelot, and a
+    lookup_url when BPM/key is not cached (open it as described in keybpm_pending, then keybpm_save).
+    Use it when the user gives an example song ("like this one") to pick similar candidates.
+    For plain "Artist - Title" text call search_tracks first and pass the uri. YouTube costs 1 quota per 50."""
+    _mod(platform)  # validates platform; links pick their own service
+    resolved = _resolve(tracks)
+    ok = [t for t in resolved if "uri" in t]
+    if not ok:
+        return resolved
+    tracks_file, tags_file = spotify.WORK / "mcp_info_tracks.json", spotify.WORK / "mcp_info_tags.json"
+    tracks_file.parent.mkdir(parents=True, exist_ok=True)
+    tracks_file.write_text(json.dumps(ok, ensure_ascii=False), encoding="utf-8")
+    run(tagmod.main, [str(tracks_file), "--out", str(tags_file)])
+    genres = json.loads(tags_file.read_text(encoding="utf-8"))
+    kb = keybpm.load_cache()
+    for t in ok:
+        e = kb.get(keybpm.track_id(t["uri"]))
+        t["genres"] = genres.get(t["artists"][0].strip().lower(), []) if t["artists"] else []
+        t.update({k: (e or {}).get(k) for k in ("key", "bpm", "camelot")})
+        if e is None:
+            t["lookup_url"] = keybpm.lookup(t, keybpm.track_id(t["uri"]))["lookup_url"]
+    return resolved
 
 
 @mcp.tool()
