@@ -6,7 +6,7 @@
 ![YouTube](https://img.shields.io/badge/YouTube%20Data%20API-FF0000?style=flat-square&logo=youtube&logoColor=white)
 ![Deezer](https://img.shields.io/badge/Deezer-genres-A238FF?style=flat-square)
 
-[English](README.md) · 한국어 · **[튜토리얼](TUTORIAL.ko.md)**
+[English](README.md) · 한국어 · **[튜토리얼](TUTORIAL.ko.md)** · [웹사이트](https://do-gongil.github.io/music-curator/)
 
 나에게 맞는 플레이리스트를 만들어주는 Plugin.
 Claude Code 스킬이 의존성 없는 Python CLI(`scripts/spotify.py`, `scripts/ytmusic.py`)로 Spotify Web API 또는 YouTube Data API를 호출하고, 장르 태그는 Deezer 공개 API(키 불필요)에서 가져와 곡을 묶거나 추천 곡을 검증한 뒤 플레이리스트를 만듭니다.

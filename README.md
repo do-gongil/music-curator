@@ -6,7 +6,7 @@
 ![YouTube](https://img.shields.io/badge/YouTube%20Data%20API-FF0000?style=flat-square&logo=youtube&logoColor=white)
 ![Deezer](https://img.shields.io/badge/Deezer-genres-A238FF?style=flat-square)
 
-English · [한국어](README.ko.md) · **[Tutorial](TUTORIAL.md)**
+English · [한국어](README.ko.md) · **[Tutorial](TUTORIAL.md)** · [Website](https://do-gongil.github.io/music-curator/)
 
 A plugin that builds playlists that fit you.
 Claude Code skills call the Spotify Web API or the YouTube Data API through dependency-free Python CLIs (`scripts/spotify.py`, `scripts/ytmusic.py`), fetch genre tags from the Deezer public API (no key needed) to group tracks or verify recommended ones, and then create the playlist.

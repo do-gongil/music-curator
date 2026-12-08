@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en" data-lang="en" data-title-en="music-curator — describe a mood, get a playlist" data-title-ko="music-curator — 분위기를 말하면 플레이리스트가 됩니다">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>music-curator — describe a mood, get a playlist</title>
+<meta name="description" content="A Claude plugin that turns a sentence into a Spotify or YouTube Music playlist. Every track is checked against the real catalog, and nothing is written without your OK.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#121212">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%231ed760'/%3E%3Ccircle cx='12' cy='12' r='3.2' fill='%23121212'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-disc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><path d="M12 5.5a6.5 6.5 0 0 1 6.5 6.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
+  <symbol id="i-house" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20H4z"/><path d="M10 20v-5h4v5"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-gh" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.1-1.46-1.1-1.46-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></symbol>
+</svg>
+
+<header class="site-head"><div class="wrap">
+  <a class="mark" href="./"><svg><use href="#i-disc"/></svg>music-curator</a>
+  <nav>
+    <a class="opt" href="#how"><span lang="en">How it works</span><span lang="ko">동작 방식</span></a>
+    <a class="opt" href="#install"><span lang="en">Install</span><span lang="ko">설치</span></a>
+    <a href="https://github.com/do-gongil/music-curator">GitHub</a>
+    <button class="lang" type="button" aria-label="Switch language / 언어 전환"><span lang="en">한국어</span><span lang="ko">English</span></button>
+  </nav>
+</div></header>
+
+<main>
+  <section class="wrap hero">
+    <div>
+      <h1 lang="en">Describe a mood. <em>Get a playlist.</em></h1>
+      <h1 lang="ko">분위기를 말하면, <em>플레이리스트가 됩니다.</em></h1>
+      <p class="lede" lang="en">A Claude plugin that turns one sentence into a playlist on Spotify or YouTube Music. Every track is checked against the real catalog, and nothing is saved to your account until you say so.</p>
+      <p class="lede" lang="ko">한 문장을 Spotify나 YouTube Music 플레이리스트로 만들어 주는 Claude 플러그인입니다. 모든 곡을 실제 카탈로그에서 확인하고, 내가 허락하기 전에는 계정에 아무것도 저장하지 않습니다.</p>
+      <div class="ctas">
+        <a class="btn primary" href="#install"><span lang="en">Install</span><span lang="ko">설치하기</span><svg><use href="#i-hand"/></svg></a>
+        <a class="btn" href="https://github.com/do-gongil/music-curator"><svg><use href="#i-gh"/></svg><span lang="en">Source on GitHub</span><span lang="ko">GitHub 소스</span></a>
+      </div>
+    </div>
+
+    <figure class="chat" style="margin:0" aria-label="Example conversation">
+      <figcaption class="chat-head"><span class="dot"></span><span lang="en">Claude · music-curator · example</span><span lang="ko">Claude · music-curator · 예시</span></figcaption>
+      <div class="msg you" style="--i:0">
+        <p lang="en">A 10-song city pop playlist for a rainy night drive. YouTube Music.</p>
+        <p lang="ko">비 오는 밤 드라이브용 시티팝 10곡, YouTube Music으로.</p>
+      </div>
+      <div class="msg ai" style="--i:1">
+        <p lang="en">I checked 14 candidates on youtube.com and kept the 10 official uploads:</p>
+        <p lang="ko">youtube.com에서 후보 14곡을 확인해 공식 음원 10곡을 골랐어요.</p>
+        <ol class="tracks">
+          <li><i style="--c:#e8603c"></i><div>Plastic Love<span>Mariya Takeuchi</span></div></li>
+          <li><i style="--c:#3a5ba0"></i><div>Mayonaka no Door<span>Miki Matsubara</span></div></li>
+          <li><i style="--c:#7b3fa0"></i><div>Midnight Pretenders<span>Tomoko Aran</span></div></li>
+          <li><i style="--c:#d9a23b"></i><div>FANTASY<span>Meiko Nakahara</span></div></li>
+          <li><i style="--c:#2f8f83"></i><div>Time Slip<span>Bronze</span></div></li>
+          <li><i style="--c:#c2366b"></i><div>NEON<span>YUKIKA</span></div></li>
+          <li class="more"><span lang="en">…and 4 more</span><span lang="ko">…외 4곡</span></li>
+        </ol>
+        <p lang="en">Create “Time Slip: Rainy Drive” as a private playlist? It uses <span class="quota">550</span> of today’s <span class="quota">10,000</span> YouTube quota.</p>
+        <p lang="ko">“Time Slip: 비 오는 드라이브”를 비공개로 만들까요? 오늘 YouTube 할당량 <span class="quota">10,000</span> 중 <span class="quota">550</span>을 씁니다.</p>
+      </div>
+      <div class="msg you" style="--i:2"><p lang="en">Go ahead.</p><p lang="ko">만들어 줘.</p></div>
+      <div class="msg ai" style="--i:3">
+        <p class="ok"><svg><use href="#i-check"/></svg><span lang="en">Created. 10 tracks, in order.</span><span lang="ko">완료. 10곡이 순서대로 들어갔어요.</span></p>
+      </div>
+    </figure>
+  </section>
+
+  <section class="band" id="ask">
+    <div class="wrap">
+      <h2 lang="en">Ask the way you’d ask a friend.</h2>
+      <h2 lang="ko">친구에게 부탁하듯 말하면 됩니다.</h2>
+      <p class="sub" lang="en">Seven things it does, all through plain requests in your Claude app.</p>
+      <p class="sub" lang="ko">Claude 앱에서 평소 말투로 요청하면 되는 일곱 가지입니다.</p>
+      <div class="asks">
+        <div class="ask"><q lang="en">Make a 25-song rainy-night city pop playlist.</q><q lang="ko">비 오는 밤 시티팝 25곡으로 만들어 줘.</q>
+          <p lang="en">Claude suggests songs, each one is verified in the catalog, and you approve the list before it’s created.</p>
+          <p lang="ko">Claude가 곡을 제안하고, 곡마다 카탈로그에서 실제로 있는지 확인한 뒤, 목록을 승인하면 만듭니다.</p></div>
+        <div class="ask"><q lang="en">Add 10 songs like these to my playlist.</q><q lang="ko">이 플레이리스트에 비슷한 곡 10개 추가해 줘.</q>
+          <p lang="en">Reads the playlist’s mood and genres, then adds verified matches.</p>
+          <p lang="ko">플레이리스트의 분위기와 장르를 읽고, 확인된 곡만 추가합니다.</p></div>
+        <div class="ask"><q lang="en">Pull only the jazz out of these two playlists.</q><q lang="ko">이 두 플레이리스트에서 재즈만 모아 줘.</q>
+          <p lang="en">Sorts tracks by artist genre and collects the ones you asked for into a new playlist.</p>
+          <p lang="ko">아티스트 장르로 곡을 분류해 원하는 것만 새 플레이리스트에 모읍니다.</p></div>
+        <div class="ask"><q lang="en">Reorder this so similar songs flow together.</q><q lang="ko">비슷한 곡끼리 이어지게 순서를 바꿔 줘.</q>
+          <p lang="en">Reorders or splits a playlist by similarity. A backup is saved first.</p>
+          <p lang="ko">유사도로 순서를 바꾸거나 여러 개로 나눕니다. 바꾸기 전에 백업을 남깁니다.</p></div>
+        <div class="ask"><q lang="en">What’s actually in my Liked Songs?</q><q lang="ko">내 좋아요 곡은 어떤 구성이야?</q>
+          <p lang="en">Genre mix, which artists dominate, and duplicates. Read-only.</p>
+          <p lang="ko">장르 분포, 아티스트 쏠림, 중복 곡을 보여줍니다. 읽기만 합니다.</p></div>
+        <div class="ask"><q lang="en">Show the BPM and key of every song here.</q><q lang="ko">이 곡들 BPM이랑 키 알려 줘.</q>
+          <p lang="en">Looks up BPM, key and Camelot number on a public search page in your browser, and remembers them.</p>
+          <p lang="ko">내 브라우저에서 공개 검색 페이지로 BPM, 키, Camelot 번호를 찾아 저장해 둡니다.</p></div>
+        <div class="ask"><q lang="en">Set up music-curator.</q><q lang="ko">music-curator 설정해 줘.</q>
+          <p lang="en">Walks you through keys and sign-in step by step, then checks everything works.</p>
+          <p lang="ko">키 발급과 로그인을 단계별로 안내하고, 마지막에 모두 동작하는지 점검합니다.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="how">
+    <div class="wrap">
+      <h2 lang="en">It runs on your computer, not ours.</h2>
+      <h2 lang="ko">우리 서버가 아니라 내 컴퓨터에서 돌아갑니다.</h2>
+      <p class="sub" lang="en">There is no music-curator server. Your Claude app starts a small program on your machine, and that program talks to the music services’ official APIs with your own keys.</p>
+      <p class="sub" lang="ko">music-curator 서버는 없습니다. Claude 앱이 내 컴퓨터에서 작은 프로그램을 실행하고, 그 프로그램이 내 키로 음악 서비스의 공식 API와 통신합니다.</p>
+      <div class="how">
+        <svg class="diagram" viewBox="0 0 640 330" role="img" aria-labelledby="dg-t">
+          <title id="dg-t">Claude app → music-curator on your computer → Spotify Web API, YouTube Data API v3, Deezer genres; song search in your browser</title>
+          <defs>
+            <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head" d="M0 0L10 5L0 10z"/></marker>
+            <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head2" d="M0 0L10 5L0 10z"/></marker>
+          </defs>
+          <rect class="box" x="8" y="120" width="150" height="76" rx="14"/>
+          <text x="83" y="153" text-anchor="middle">Claude app</text>
+          <text class="small" x="83" y="174" text-anchor="middle">Code · Desktop · Cursor</text>
+
+          <rect class="box hub" x="228" y="112" width="170" height="92" rx="14"/>
+          <text class="hub-t" x="313" y="152" text-anchor="middle" font-weight="600">music-curator</text>
+          <text class="hub-t small" x="313" y="175" text-anchor="middle" lang="en" style="fill:var(--paper);opacity:.75">on your computer</text>
+          <text class="hub-t small" x="313" y="175" text-anchor="middle" lang="ko" style="fill:var(--paper);opacity:.75">내 컴퓨터에서 실행</text>
+          <path class="wire" d="M158 158H226" marker-end="url(#ah)"/>
+
+          <rect class="box" x="470" y="22" width="162" height="62" rx="12"/>
+          <text x="551" y="50" text-anchor="middle">Spotify</text>
+          <text class="small" x="551" y="69" text-anchor="middle">Web API</text>
+          <rect class="box" x="470" y="127" width="162" height="62" rx="12"/>
+          <text x="551" y="155" text-anchor="middle">YouTube</text>
+          <text class="small" x="551" y="174" text-anchor="middle">Data API v3</text>
+          <rect class="box" x="470" y="232" width="162" height="62" rx="12"/>
+          <text x="551" y="260" text-anchor="middle">Deezer</text>
+          <text class="small" x="551" y="279" text-anchor="middle" lang="en">genres · no key</text>
+          <text class="small" x="551" y="279" text-anchor="middle" lang="ko">장르 · 키 불필요</text>
+          <path class="wire" d="M398 140C432 140 432 53 468 53" marker-end="url(#ah)"/>
+          <path class="wire" d="M398 158H468" marker-end="url(#ah)"/>
+          <path class="wire" d="M398 176C432 176 432 263 468 263" marker-end="url(#ah)"/>
+
+          <path class="dash" d="M83 196V276H198" marker-end="url(#ah2)"/>
+          <text x="206" y="272" lang="en">Your browser</text>
+          <text x="206" y="272" lang="ko">내 브라우저</text>
+          <text class="small" x="206" y="292" lang="en">youtube.com search · BPM/key pages</text>
+          <text class="small" x="206" y="292" lang="ko">youtube.com 검색 · BPM/키 페이지</text>
+        </svg>
+
+        <ul class="promises">
+          <li><svg><use href="#i-search"/></svg><strong lang="en">No invented songs</strong><strong lang="ko">지어낸 곡 없음</strong>
+            <p lang="en">Each suggestion is matched against Spotify or YouTube. Weak matches, covers and remixes are dropped.</p>
+            <p lang="ko">제안한 곡은 모두 Spotify나 YouTube에서 대조합니다. 애매한 결과, 커버, 리믹스는 뺍니다.</p></li>
+          <li><svg><use href="#i-check"/></svg><strong lang="en">Asks before it writes</strong><strong lang="ko">쓰기 전에 먼저 물어봄</strong>
+            <p lang="en">You see the list, the name and (on YouTube) the quota cost first. New playlists are private.</p>
+            <p lang="ko">목록, 이름, YouTube 할당량을 먼저 보여줍니다. 새 플레이리스트는 비공개로 만듭니다.</p></li>
+          <li><svg><use href="#i-house"/></svg><strong lang="en">Keys stay home</strong><strong lang="ko">키는 내 컴퓨터에만</strong>
+            <p lang="en">Your app keys and sign-in tokens are stored in a folder on your computer and sent only to the service they belong to.</p>
+            <p lang="ko">앱 키와 로그인 토큰은 내 컴퓨터의 폴더에 저장되고, 해당 서비스에만 전송됩니다.</p></li>
+          <li><svg><use href="#i-key"/></svg><strong lang="en">Official APIs only</strong><strong lang="ko">공식 API만 사용</strong>
+            <p lang="en">No cookies, scraping or unofficial endpoints. Song lookups use the same public search pages you would open yourself.</p>
+            <p lang="ko">쿠키, 스크래핑, 비공식 API를 쓰지 않습니다. 곡 검색은 내가 직접 여는 것과 같은 공개 검색 페이지를 씁니다.</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="install">
+    <div class="wrap">
+      <h2 lang="en">Install in a few minutes.</h2>
+      <h2 lang="ko">몇 분이면 설치합니다.</h2>
+      <p class="sub" lang="en">Pick the app you use. The setup wizard then walks you through creating your own Spotify or Google app and signing in.</p>
+      <p class="sub" lang="ko">쓰는 앱을 고르세요. 이후 설정 마법사가 내 Spotify 또는 Google 앱 만들기와 로그인을 안내합니다.</p>
+      <div class="install">
+        <div class="step">
+          <h3>Claude Code</h3>
+          <p lang="en">Add the plugin from its marketplace.</p>
+          <p lang="ko">마켓플레이스에서 플러그인을 추가합니다.</p>
+          <div class="cmd"><pre><code>/plugin marketplace add do-gongil/music-curator
+/plugin install music-curator@music-curator</code></pre><button class="copy" type="button"><span lang="en">Copy</span><span lang="ko">복사</span></button></div>
+          <p class="then" lang="en">Then say: “set up music-curator”.</p>
+          <p class="then" lang="ko">그다음 “music-curator 설정해 줘”라고 말하세요.</p>
+        </div>
+        <div class="step">
+          <h3>Claude Desktop · Cursor</h3>
+          <p lang="en">Needs <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>. Run this in a terminal and follow the prompts.</p>
+          <p lang="ko"><a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>가 필요합니다. 터미널에서 실행하고 안내를 따르세요.</p>
+          <div class="cmd"><pre><code>uvx --from git+https://github.com/do-gongil/music-curator music-curator setup</code></pre><button class="copy" type="button"><span lang="en">Copy</span><span lang="ko">복사</span></button></div>
+          <p class="then" lang="en">Quit and reopen the app; the music-curator tools appear.</p>
+          <p class="then" lang="ko">앱을 완전히 종료했다가 다시 열면 music-curator 도구가 보입니다.</p>
+        </div>
+      </div>
+      <p class="sub" lang="en">Full step-by-step guide for each console: <a href="https://github.com/do-gongil/music-curator/blob/main/TUTORIAL.md">Tutorial</a>.</p>
+      <p class="sub" lang="ko">콘솔 화면별 단계 안내: <a href="https://github.com/do-gongil/music-curator/blob/main/TUTORIAL.ko.md">튜토리얼</a>.</p>
+    </div>
+  </section>
+
+  <section class="band" id="needs">
+    <div class="wrap">
+      <h2 lang="en">Good to know before you start.</h2>
+      <h2 lang="ko">시작 전에 알아둘 것.</h2>
+      <div class="needs">
+        <div class="need"><h3>Spotify</h3>
+          <p lang="en">Needs a Premium account and your own free developer app. Spotify limits personal developer apps to five users, so each person sets up their own.</p>
+          <p lang="ko">Premium 계정과 무료 개발자 앱이 필요합니다. Spotify는 개인 개발자 앱을 5명까지만 허용하므로 각자 자기 앱을 만듭니다.</p></div>
+        <div class="need"><h3>YouTube Music</h3>
+          <p lang="en">Needs a Google account and a free Google Cloud project. The daily API quota covers about seven 25-song playlists. While your Google app is in testing mode, Google asks you to sign in again every 7 days.</p>
+          <p lang="ko">Google 계정과 무료 Google Cloud 프로젝트가 필요합니다. 하루 API 할당량으로 25곡 플레이리스트를 약 7개 만들 수 있습니다. Google 앱이 테스트 상태인 동안에는 7일마다 다시 로그인해야 합니다.</p></div>
+        <div class="need"><h3 lang="en">BPM &amp; key</h3><h3 lang="ko">BPM과 키</h3>
+          <p lang="en">Needs a browser tool in your Claude app (Claude in Chrome or Aside). The lookup site allows about 50 songs an hour; results are remembered.</p>
+          <p lang="ko">Claude 앱에 브라우저 도구(Claude in Chrome 또는 Aside)가 필요합니다. 조회 사이트 제한으로 시간당 약 50곡까지 찾고, 결과는 저장해 둡니다.</p></div>
+        <div class="need"><h3 lang="en">Genres</h3><h3 lang="ko">장르</h3>
+          <p lang="en">Come from Deezer’s public catalog by artist, so they are broad (R&amp;B, Rap/Hip Hop…). Claude fills in artists it can’t place.</p>
+          <p lang="ko">Deezer 공개 카탈로그에서 아티스트 단위로 가져오므로 분류가 넓습니다(R&amp;B, Rap/Hip Hop 등). 찾지 못한 아티스트는 Claude가 채웁니다.</p></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap site-foot">
+  <span lang="en">MIT License · Not affiliated with Spotify, Google, YouTube or Anthropic.</span>
+  <span lang="ko">MIT 라이선스 · Spotify, Google, YouTube, Anthropic과 제휴 관계가 아닙니다.</span>
+  <span><a href="privacy.html"><span lang="en">Privacy</span><span lang="ko">개인정보처리방침</span></a> · <a href="https://github.com/do-gongil/music-curator">GitHub</a></span>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>
